@@ -1,0 +1,37 @@
+from functools import lru_cache
+
+from typing import Literal
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    app_name: str = "CampusPulse API"
+    app_env: Literal["development", "production"] = "development"
+    api_prefix: str = ""
+    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    log_level: str = "INFO"
+    use_mock_services: bool = False
+    weather_latitude: float = Field(default=12.9716, ge=-90, le=90)
+    weather_longitude: float = Field(default=77.5946, ge=-180, le=180)
+    weather_location: str = "Bengaluru, IN"
+    weather_timeout_seconds: float = Field(default=10.0, gt=0, le=60)
+    weather_cache_ttl_seconds: int = Field(default=21600, ge=0, le=604800)
+    electricity_tariff_inr_per_kwh: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    grid_emission_factor_kg_per_kwh: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    optimization_max_runtime_seconds: float = Field(default=5.0, gt=0, le=30)
+
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    @field_validator("api_prefix")
+    @classmethod
+    def normalize_prefix(cls, value: str) -> str:
+        if not value or value == "/":
+            return ""
+        return "/" + value.strip("/")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
