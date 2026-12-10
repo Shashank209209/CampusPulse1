@@ -1,0 +1,395 @@
+CampusPulse interactive ML testing | Synthetic campus data | No retraining
+
+1. Display trained model inventory
+2. Display LightGBM hyperparameters
+3. Display Isolation Forest hyperparameters
+4. Display forecasting evaluation metrics
+5. Display standalone Isolation Forest evaluation metrics
+6. Display combined anomaly detection metrics
+7. Compare original and retrained models
+8. Display independent synthetic evaluation results
+9. Test room-level energy forecasting
+10. Test building-level energy forecasting
+11. Test campus-level energy forecasting
+12. Test normal electricity consumption
+13. Test abnormal electricity consumption
+14. Generate SHAP explanations
+15. Display calibrated prediction intervals
+16. Verify live Open-Meteo Weather API
+17. Exit
+Select option (1-17): {
+  "primary_trained_models": 2,
+  "deployment_version": "1",
+  "trained_at": "2026-12-10T17:47:25.048792+00:00",
+  "original_deployment_artifacts_excluding_backups": 8,
+  "all_files_in_models_directory": 9,
+  "candidate_artifacts": 4,
+  "backup_artifacts": 1,
+  "inventory_note": "Preprocessor and configuration files are artifacts, not trained ML models. Original threshold JSON is a backup configuration, not a backup model.",
+  "deployment_files": [
+    {
+      "name": "models\\anomaly_feature_schema.json",
+      "bytes": 294
+    },
+    {
+      "name": "models\\anomaly_thresholds.json",
+      "bytes": 193
+    },
+    {
+      "name": "models\\anomaly_thresholds_original.json",
+      "bytes": 117
+    },
+    {
+      "name": "models\\forecast_feature_schema.json",
+      "bytes": 1539
+    },
+    {
+      "name": "models\\forecast_preprocessor.joblib",
+      "bytes": 536
+    },
+    {
+      "name": "models\\isolation_forest.joblib",
+      "bytes": 3492381
+    },
+    {
+      "name": "models\\lightgbm_model.joblib",
+      "bytes": 326964
+    },
+    {
+      "name": "models\\model_metadata.json",
+      "bytes": 8196
+    },
+    {
+      "name": "models\\prediction_interval_config.json",
+      "bytes": 210
+    }
+  ],
+  "candidate_files": [
+    {
+      "name": "cache\\retraining_challenger\\forecast_preprocessor.joblib",
+      "bytes": 536
+    },
+    {
+      "name": "cache\\retraining_challenger\\isolation_forest.joblib",
+      "bytes": 3525261
+    },
+    {
+      "name": "cache\\retraining_challenger\\lightgbm_model.joblib",
+      "bytes": 163724
+    },
+    {
+      "name": "cache\\retraining_challenger\\thresholds.json",
+      "bytes": 165
+    }
+  ],
+  "backup_files": [
+    {
+      "name": "models\\anomaly_thresholds_original.json",
+      "bytes": 117
+    }
+  ],
+  "LightGBM": {
+    "trees": 55,
+    "input_features": 26,
+    "best_iteration": 55,
+    "hyperparameters": {
+      "boosting_type": "gbdt",
+      "class_weight": null,
+      "colsample_bytree": 0.85,
+      "importance_type": "split",
+      "learning_rate": 0.05,
+      "max_depth": 9,
+      "min_child_samples": 40,
+      "min_child_weight": 0.001,
+      "min_split_gain": 0.0,
+      "n_estimators": 350,
+      "n_jobs": 4,
+      "num_leaves": 63,
+      "objective": null,
+      "random_state": 42,
+      "reg_alpha": 0.1,
+      "reg_lambda": 0.1,
+      "subsample": 0.85,
+      "subsample_for_bin": 200000,
+      "subsample_freq": 1,
+      "verbosity": -1
+    }
+  },
+  "Isolation Forest": {
+    "trees": 150,
+    "input_features": 9,
+    "hyperparameters": {
+      "bootstrap": false,
+      "contamination": "auto",
+      "max_features": 1.0,
+      "max_samples": 512,
+      "n_estimators": 150,
+      "n_jobs": 4,
+      "random_state": 42,
+      "verbose": 0,
+      "warm_start": false
+    }
+  }
+}
+
+1. Display trained model inventory
+2. Display LightGBM hyperparameters
+3. Display Isolation Forest hyperparameters
+4. Display forecasting evaluation metrics
+5. Display standalone Isolation Forest evaluation metrics
+6. Display combined anomaly detection metrics
+7. Compare original and retrained models
+8. Display independent synthetic evaluation results
+9. Test room-level energy forecasting
+10. Test building-level energy forecasting
+11. Test campus-level energy forecasting
+12. Test normal electricity consumption
+13. Test abnormal electricity consumption
+14. Generate SHAP explanations
+15. Display calibrated prediction intervals
+16. Verify live Open-Meteo Weather API
+17. Exit
+Select option (1-17): Historical validation/test synthetic data; retrospective. R2 is explained variation, not accuracy. WAPE/MAPE are percentages; MAPE coverage is a fraction.
+{
+  "validation": {
+    "interval": {
+      "mae": 0.07441291167853051,
+      "rmse": 0.258234693084712,
+      "wape": 39.7845623408379,
+      "mape": 27.79986137295737,
+      "mape_coverage": 0.14208333333333334,
+      "mape_min_kwh": 0.1,
+      "r2": 0.8450153649955896,
+      "n": 64800,
+      "mse_kwh_squared_derived_from_saved_rmse": 0.06668515671255539
+    },
+    "building_total": {
+      "mae": 0.7564559705427394,
+      "rmse": 1.3511612818456875,
+      "wape": 24.266167555574658,
+      "mape": 101.53297526504352,
+      "mape_coverage": 1.0,
+      "mape_min_kwh": 0.1,
+      "r2": 0.9448295910755825,
+      "n": 3888,
+      "mse_kwh_squared_derived_from_saved_rmse": 1.8256368095588813
+    },
+    "campus_total": {
+      "mae": 1.9572714398056132,
+      "rmse": 3.123880333988634,
+      "wape": 20.928945221573603,
+      "mape": 96.77170569797693,
+      "mape_coverage": 1.0,
+      "mape_min_kwh": 0.1,
+      "r2": 0.9655115290598388,
+      "n": 1296,
+      "mse_kwh_squared_derived_from_saved_rmse": 9.75862834108094
+    }
+  },
+  "test": {
+    "interval": {
+      "mae": 0.07603342573018439,
+      "rmse": 0.23793097647138847,
+      "wape": 44.434613175996894,
+      "mape": 41.497778029145685,
+      "mape_coverage": 0.1339969135802469,
+      "mape_min_kwh": 0.1,
+      "r2": 0.8566151877298445,
+      "n": 64800,
+      "mse_kwh_squared_derived_from_saved_rmse": 0.05661114956462841
+    },
+    "building_total": {
+      "mae": 0.834473302422105,
+      "rmse": 1.450956910821878,
+      "wape": 29.260419119142316,
+      "mape": 119.3877316655773,
+      "mape_coverage": 1.0,
+      "mape_min_kwh": 0.1,
+      "r2": 0.9278493893872135,
+      "n": 3888,
+      "mse_kwh_squared_derived_from_saved_rmse": 2.1052759570617674
+    },
+    "campus_total": {
+      "mae": 2.256950352025776,
+      "rmse": 3.811045580717441,
+      "wape": 26.379638925011033,
+      "mape": 113.68854840694888,
+      "mape_coverage": 1.0,
+      "mape_min_kwh": 0.1,
+      "r2": 0.941982143826011,
+      "n": 1296,
+      "mse_kwh_squared_derived_from_saved_rmse": 14.524068418305935
+    }
+  }
+}
+
+1. Display trained model inventory
+2. Display LightGBM hyperparameters
+3. Display Isolation Forest hyperparameters
+4. Display forecasting evaluation metrics
+5. Display standalone Isolation Forest evaluation metrics
+6. Display combined anomaly detection metrics
+7. Compare original and retrained models
+8. Display independent synthetic evaluation results
+9. Test room-level energy forecasting
+10. Test building-level energy forecasting
+11. Test campus-level energy forecasting
+12. Test normal electricity consumption
+13. Test abnormal electricity consumption
+14. Generate SHAP explanations
+15. Display calibrated prediction intervals
+16. Verify live Open-Meteo Weather API
+17. Exit
+Select option (1-17): Retrospective historical synthetic evaluation. Classification metrics are fractions.
+{
+  "precision": 0.570561017929439,
+  "recall": 0.4014242115971516,
+  "f1": 0.4712767227994745,
+  "confusion_matrix": [
+    [
+      58400,
+      1485
+    ],
+    [
+      2942,
+      1973
+    ]
+  ],
+  "false_positive_rate": 0.02479752859647658,
+  "false_negative_rate": 0.5985757884028484,
+  "roc_auc": 0.9041808634402781,
+  "pr_auc": 0.5362951431360632,
+  "classification_accuracy": 0.9316820987654321,
+  "balanced_accuracy": 0.6883133415003375
+}
+
+1. Display trained model inventory
+2. Display LightGBM hyperparameters
+3. Display Isolation Forest hyperparameters
+4. Display forecasting evaluation metrics
+5. Display standalone Isolation Forest evaluation metrics
+6. Display combined anomaly detection metrics
+7. Compare original and retrained models
+8. Display independent synthetic evaluation results
+9. Test room-level energy forecasting
+10. Test building-level energy forecasting
+11. Test campus-level energy forecasting
+12. Test normal electricity consumption
+13. Test abnormal electricity consumption
+14. Generate SHAP explanations
+15. Display calibrated prediction intervals
+16. Verify live Open-Meteo Weather API
+17. Exit
+Select option (1-17): Retrospective historical synthetic evaluation. Classification metrics are fractions.
+{
+  "precision": 0.926293271100739,
+  "recall": 0.9690742624618515,
+  "f1": 0.9472009545590137,
+  "confusion_matrix": [
+    [
+      59506,
+      379
+    ],
+    [
+      152,
+      4763
+    ]
+  ],
+  "false_positive_rate": 0.006328796860649579,
+  "false_negative_rate": 0.030925737538148524,
+  "roc_auc": 0.9903955317546153,
+  "pr_auc": 0.9189213223705645,
+  "classification_accuracy": 0.9918055555555556,
+  "balanced_accuracy": 0.981372732800601
+}
+{
+  "category_recall": {
+    "MULTIPLE_EQUIPMENT_WASTE": 0.9873949579831933,
+    "LIGHTS_LEFT_ON": 0.961864406779661,
+    "PROJECTOR_LEFT_ON": 0.9553846153846154,
+    "FANS_LEFT_ON": 0.9769784172661871,
+    "UNUSUAL_CONSUMPTION": 0.4827586206896552,
+    "OVERNIGHT_COMPUTERS": 0.9649122807017544,
+    "EXCESSIVE_AC_USAGE": 0.8541666666666666,
+    "AC_LEFT_ON": 0.8783783783783784,
+    "WEEKEND_WASTE": 0.9964007198560288,
+    "HOLIDAY_WASTE": 1.0
+  }
+}
+
+1. Display trained model inventory
+2. Display LightGBM hyperparameters
+3. Display Isolation Forest hyperparameters
+4. Display forecasting evaluation metrics
+5. Display standalone Isolation Forest evaluation metrics
+6. Display combined anomaly detection metrics
+7. Compare original and retrained models
+8. Display independent synthetic evaluation results
+9. Test room-level energy forecasting
+10. Test building-level energy forecasting
+11. Test campus-level energy forecasting
+12. Test normal electricity consumption
+13. Test abnormal electricity consumption
+14. Generate SHAP explanations
+15. Display calibrated prediction intervals
+16. Verify live Open-Meteo Weather API
+17. Exit
+Select option (1-17): {
+  "calibration": {
+    "room_q": 0.11455830896098473,
+    "nominal": 0.9,
+    "aggregate_q": {
+      "campus": 4.668374987850491,
+      "B01": 2.199171945267574,
+      "B02": 1.7963776715303084,
+      "B03": 1.7516592549190757
+    }
+  },
+  "room_evaluation": {
+    "nominal_coverage": 0.9,
+    "empirical_coverage": 0.8905555555555555,
+    "mean_width_kwh": 0.1676885950994647
+  },
+  "aggregate_evaluation": {
+    "campus": {
+      "nominal_coverage": 0.9,
+      "empirical_coverage": 0.8819444444444444,
+      "mean_width_kwh": 7.348293720506403
+    },
+    "B01": {
+      "nominal_coverage": 0.9,
+      "empirical_coverage": 0.8804012345679012,
+      "mean_width_kwh": 3.2625512745737595
+    },
+    "B02": {
+      "nominal_coverage": 0.9,
+      "empirical_coverage": 0.8811728395061729,
+      "mean_width_kwh": 2.7661663142118176
+    },
+    "B03": {
+      "nominal_coverage": 0.9,
+      "empirical_coverage": 0.8680555555555556,
+      "mean_width_kwh": 2.6731285029867182
+    }
+  },
+  "note": "30-minute bounds only; nominal coverage is not guaranteed."
+}
+
+1. Display trained model inventory
+2. Display LightGBM hyperparameters
+3. Display Isolation Forest hyperparameters
+4. Display forecasting evaluation metrics
+5. Display standalone Isolation Forest evaluation metrics
+6. Display combined anomaly detection metrics
+7. Compare original and retrained models
+8. Display independent synthetic evaluation results
+9. Test room-level energy forecasting
+10. Test building-level energy forecasting
+11. Test campus-level energy forecasting
+12. Test normal electricity consumption
+13. Test abnormal electricity consumption
+14. Generate SHAP explanations
+15. Display calibrated prediction intervals
+16. Verify live Open-Meteo Weather API
+17. Exit
+Select option (1-17): Exiting CampusPulse.

@@ -1,0 +1,373 @@
+{
+  "validation_before": {
+    "precision": 0.9134804887662593,
+    "recall": 0.9680451127819549,
+    "f1": 0.9399716081930642,
+    "confusion_matrix": [
+      [
+        59573,
+        439
+      ],
+      [
+        153,
+        4635
+      ]
+    ],
+    "false_positive_rate": 0.0073152036259414785,
+    "false_negative_rate": 0.03195488721804511,
+    "roc_auc": 0.9881103318461899,
+    "pr_auc": 0.9303881481240172,
+    "category_recall": {
+      "PROJECTOR_LEFT_ON": 0.9851752021563343,
+      "LIGHTS_LEFT_ON": 0.9725036179450073,
+      "MULTIPLE_EQUIPMENT_WASTE": 0.9962121212121212,
+      "FANS_LEFT_ON": 0.9705882352941176,
+      "UNUSUAL_CONSUMPTION": 0.29464285714285715,
+      "EXCESSIVE_AC_USAGE": 0.7959183673469388,
+      "AC_LEFT_ON": 0.7948717948717948,
+      "OVERNIGHT_COMPUTERS": 0.989010989010989,
+      "WEEKEND_WASTE": 0.9992429977289932,
+      "HOLIDAY_WASTE": 1.0
+    },
+    "category_counts": {
+      "NORMAL": 60012,
+      "WEEKEND_WASTE": 1321,
+      "MULTIPLE_EQUIPMENT_WASTE": 792,
+      "PROJECTOR_LEFT_ON": 742,
+      "FANS_LEFT_ON": 714,
+      "LIGHTS_LEFT_ON": 691,
+      "HOLIDAY_WASTE": 237,
+      "UNUSUAL_CONSUMPTION": 112,
+      "OVERNIGHT_COMPUTERS": 91,
+      "EXCESSIVE_AC_USAGE": 49,
+      "AC_LEFT_ON": 39
+    }
+  },
+  "validation_candidate": {
+    "precision": 0.9096056228035924,
+    "recall": 0.9730576441102757,
+    "f1": 0.9402623612512614,
+    "confusion_matrix": [
+      [
+        59549,
+        463
+      ],
+      [
+        129,
+        4659
+      ]
+    ],
+    "false_positive_rate": 0.007715123641938279,
+    "false_negative_rate": 0.02694235588972431,
+    "roc_auc": 0.9878485212175052,
+    "pr_auc": 0.9050784272646581,
+    "category_recall": {
+      "PROJECTOR_LEFT_ON": 0.9851752021563343,
+      "LIGHTS_LEFT_ON": 0.9725036179450073,
+      "MULTIPLE_EQUIPMENT_WASTE": 0.9962121212121212,
+      "FANS_LEFT_ON": 0.9705882352941176,
+      "UNUSUAL_CONSUMPTION": 0.49107142857142855,
+      "EXCESSIVE_AC_USAGE": 0.8367346938775511,
+      "AC_LEFT_ON": 0.7948717948717948,
+      "OVERNIGHT_COMPUTERS": 0.989010989010989,
+      "WEEKEND_WASTE": 0.9992429977289932,
+      "HOLIDAY_WASTE": 1.0
+    },
+    "category_counts": {
+      "NORMAL": 60012,
+      "WEEKEND_WASTE": 1321,
+      "MULTIPLE_EQUIPMENT_WASTE": 792,
+      "PROJECTOR_LEFT_ON": 742,
+      "FANS_LEFT_ON": 714,
+      "LIGHTS_LEFT_ON": 691,
+      "HOLIDAY_WASTE": 237,
+      "UNUSUAL_CONSUMPTION": 112,
+      "OVERNIGHT_COMPUTERS": 91,
+      "EXCESSIVE_AC_USAGE": 49,
+      "AC_LEFT_ON": 39
+    }
+  },
+  "candidate_thresholds": {
+    "residual_kwh": 0.8312838258933739,
+    "isolation_score": 0.6422863985373712,
+    "device_runtime_minutes": 15,
+    "occupied_relative_min_kwh": 0.05,
+    "occupied_relative_residual": 0.7
+  },
+  "accepted": true,
+  "selected_thresholds": {
+    "residual_kwh": 0.8312838258933739,
+    "isolation_score": 0.6422863985373712,
+    "device_runtime_minutes": 15,
+    "occupied_relative_min_kwh": 0.05,
+    "occupied_relative_residual": 0.7
+  },
+  "historical_test_before": {
+    "precision": 0.927663734115347,
+    "recall": 0.965412004069176,
+    "f1": 0.9461615154536391,
+    "confusion_matrix": [
+      [
+        59515,
+        370
+      ],
+      [
+        170,
+        4745
+      ]
+    ],
+    "false_positive_rate": 0.00617850880854972,
+    "false_negative_rate": 0.03458799593082401,
+    "roc_auc": 0.9905876157514857,
+    "pr_auc": 0.9407949845432607,
+    "category_recall": {
+      "MULTIPLE_EQUIPMENT_WASTE": 0.9873949579831933,
+      "LIGHTS_LEFT_ON": 0.961864406779661,
+      "PROJECTOR_LEFT_ON": 0.9553846153846154,
+      "FANS_LEFT_ON": 0.9769784172661871,
+      "UNUSUAL_CONSUMPTION": 0.3103448275862069,
+      "OVERNIGHT_COMPUTERS": 0.9649122807017544,
+      "EXCESSIVE_AC_USAGE": 0.7916666666666666,
+      "AC_LEFT_ON": 0.8783783783783784,
+      "WEEKEND_WASTE": 0.9964007198560288,
+      "HOLIDAY_WASTE": 1.0
+    },
+    "category_counts": {
+      "NORMAL": 59885,
+      "WEEKEND_WASTE": 1667,
+      "MULTIPLE_EQUIPMENT_WASTE": 714,
+      "LIGHTS_LEFT_ON": 708,
+      "FANS_LEFT_ON": 695,
+      "PROJECTOR_LEFT_ON": 650,
+      "HOLIDAY_WASTE": 158,
+      "OVERNIGHT_COMPUTERS": 114,
+      "UNUSUAL_CONSUMPTION": 87,
+      "AC_LEFT_ON": 74,
+      "EXCESSIVE_AC_USAGE": 48
+    }
+  },
+  "historical_test_after": {
+    "precision": 0.926293271100739,
+    "recall": 0.9690742624618515,
+    "f1": 0.9472009545590137,
+    "confusion_matrix": [
+      [
+        59506,
+        379
+      ],
+      [
+        152,
+        4763
+      ]
+    ],
+    "false_positive_rate": 0.006328796860649579,
+    "false_negative_rate": 0.030925737538148524,
+    "roc_auc": 0.9903955317546153,
+    "pr_auc": 0.9189213223705645,
+    "category_recall": {
+      "MULTIPLE_EQUIPMENT_WASTE": 0.9873949579831933,
+      "LIGHTS_LEFT_ON": 0.961864406779661,
+      "PROJECTOR_LEFT_ON": 0.9553846153846154,
+      "FANS_LEFT_ON": 0.9769784172661871,
+      "UNUSUAL_CONSUMPTION": 0.4827586206896552,
+      "OVERNIGHT_COMPUTERS": 0.9649122807017544,
+      "EXCESSIVE_AC_USAGE": 0.8541666666666666,
+      "AC_LEFT_ON": 0.8783783783783784,
+      "WEEKEND_WASTE": 0.9964007198560288,
+      "HOLIDAY_WASTE": 1.0
+    },
+    "category_counts": {
+      "NORMAL": 59885,
+      "WEEKEND_WASTE": 1667,
+      "MULTIPLE_EQUIPMENT_WASTE": 714,
+      "LIGHTS_LEFT_ON": 708,
+      "FANS_LEFT_ON": 695,
+      "PROJECTOR_LEFT_ON": 650,
+      "HOLIDAY_WASTE": 158,
+      "OVERNIGHT_COMPUTERS": 114,
+      "UNUSUAL_CONSUMPTION": 87,
+      "AC_LEFT_ON": 74,
+      "EXCESSIVE_AC_USAGE": 48
+    }
+  },
+  "fresh_protocol": {
+    "seed": 91371,
+    "injection_seed": 91372,
+    "dates": "2027-01-04 through 2027-01-24",
+    "rows": 50400,
+    "occupied_injections": 240,
+    "warning": "Independent draws from existing simulator, not independent real-world data; safety gate uses this evaluation, so subsequent changes need another seed."
+  },
+  "fresh_before": {
+    "precision": 0.5579029733959311,
+    "recall": 0.3934878587196468,
+    "f1": 0.4614886731391586,
+    "confusion_matrix": [
+      [
+        48023,
+        565
+      ],
+      [
+        1099,
+        713
+      ]
+    ],
+    "false_positive_rate": 0.011628385609615544,
+    "false_negative_rate": 0.6065121412803532,
+    "roc_auc": 0.9644508945876589,
+    "pr_auc": 0.43076982299338346,
+    "category_recall": {
+      "AC_LEFT_ON": 1.0,
+      "UNUSUAL_READING": 0.14583333333333334,
+      "UNUSUAL_CONSUMPTION": 0.4166666666666667,
+      "OVERNIGHT_COMPUTERS": 0.2860169491525424,
+      "WEEKEND_WASTE": 0.02729044834307992
+    },
+    "category_counts": {
+      "NORMAL": 48588,
+      "WEEKEND_WASTE": 513,
+      "OVERNIGHT_COMPUTERS": 472,
+      "AC_LEFT_ON": 443,
+      "UNUSUAL_CONSUMPTION": 240,
+      "UNUSUAL_READING": 144
+    }
+  },
+  "fresh_candidate": {
+    "precision": 0.5579029733959311,
+    "recall": 0.3934878587196468,
+    "f1": 0.4614886731391586,
+    "confusion_matrix": [
+      [
+        48023,
+        565
+      ],
+      [
+        1099,
+        713
+      ]
+    ],
+    "false_positive_rate": 0.011628385609615544,
+    "false_negative_rate": 0.6065121412803532,
+    "roc_auc": 0.9644774389010559,
+    "pr_auc": 0.4390217098192277,
+    "category_recall": {
+      "AC_LEFT_ON": 1.0,
+      "UNUSUAL_READING": 0.14583333333333334,
+      "UNUSUAL_CONSUMPTION": 0.4166666666666667,
+      "OVERNIGHT_COMPUTERS": 0.2860169491525424,
+      "WEEKEND_WASTE": 0.02729044834307992
+    },
+    "category_counts": {
+      "NORMAL": 48588,
+      "WEEKEND_WASTE": 513,
+      "OVERNIGHT_COMPUTERS": 472,
+      "AC_LEFT_ON": 443,
+      "UNUSUAL_CONSUMPTION": 240,
+      "UNUSUAL_READING": 144
+    }
+  },
+  "fresh_deployed": {
+    "precision": 0.5579029733959311,
+    "recall": 0.3934878587196468,
+    "f1": 0.4614886731391586,
+    "confusion_matrix": [
+      [
+        48023,
+        565
+      ],
+      [
+        1099,
+        713
+      ]
+    ],
+    "false_positive_rate": 0.011628385609615544,
+    "false_negative_rate": 0.6065121412803532,
+    "roc_auc": 0.9644774389010559,
+    "pr_auc": 0.4390217098192277,
+    "category_recall": {
+      "AC_LEFT_ON": 1.0,
+      "UNUSUAL_READING": 0.14583333333333334,
+      "UNUSUAL_CONSUMPTION": 0.4166666666666667,
+      "OVERNIGHT_COMPUTERS": 0.2860169491525424,
+      "WEEKEND_WASTE": 0.02729044834307992
+    },
+    "category_counts": {
+      "NORMAL": 48588,
+      "WEEKEND_WASTE": 513,
+      "OVERNIGHT_COMPUTERS": 472,
+      "AC_LEFT_ON": 443,
+      "UNUSUAL_CONSUMPTION": 240,
+      "UNUSUAL_READING": 144
+    }
+  },
+  "fresh_forecast": {
+    "n": 50400,
+    "coverage": 1.0,
+    "mae": 0.08293870145813784,
+    "rmse": 0.1867567653167646,
+    "wape": 19.147580653065784,
+    "r2": 0.9341661902182515,
+    "mape": 19.39874894259296,
+    "mape_coverage": 0.6393452380952381,
+    "mape_min_kwh": 0.1
+  },
+  "legacy_2025_descriptive_not_holdout": {
+    "precision": 0.39258051365674684,
+    "recall": 0.44978981784212985,
+    "f1": 0.41924249020461474,
+    "confusion_matrix": [
+      [
+        212369,
+        1490
+      ],
+      [
+        1178,
+        963
+      ]
+    ],
+    "false_positive_rate": 0.0069672073656006995,
+    "false_negative_rate": 0.5502101821578702,
+    "roc_auc": 0.9785322340188178,
+    "pr_auc": 0.3068545303488604,
+    "category_recall": {
+      "UNUSUAL_READING": 0.14285714285714285,
+      "AC_LEFT_ON": 1.0,
+      "OVERNIGHT_COMPUTERS": 0.3616,
+      "WEEKEND_WASTE": 0.0416
+    },
+    "category_counts": {
+      "NORMAL": 213859,
+      "AC_LEFT_ON": 681,
+      "OVERNIGHT_COMPUTERS": 625,
+      "WEEKEND_WASTE": 625,
+      "UNUSUAL_READING": 210
+    }
+  },
+  "aggregate_intervals": {
+    "campus": {
+      "nominal_coverage": 0.9,
+      "empirical_coverage": 0.8819444444444444,
+      "mean_width_kwh": 7.348293720506403
+    },
+    "B01": {
+      "nominal_coverage": 0.9,
+      "empirical_coverage": 0.8804012345679012,
+      "mean_width_kwh": 3.2625512745737595
+    },
+    "B02": {
+      "nominal_coverage": 0.9,
+      "empirical_coverage": 0.8811728395061729,
+      "mean_width_kwh": 2.7661663142118176
+    },
+    "B03": {
+      "nominal_coverage": 0.9,
+      "empirical_coverage": 0.8680555555555556,
+      "mean_width_kwh": 2.6731285029867182
+    }
+  },
+  "model_hashes": {
+    "forecast_preprocessor.joblib": "f12e5dfb7bd68efb720a8f0dc01d0296094bb223c501890291e0610c3f0258ba",
+    "isolation_forest.joblib": "43815d9fc33e16a9f97f6ea73e07f2173adbe9bbb7528b0866c363690520fb60",
+    "lightgbm_model.joblib": "e0f21849117be9afe84826d236b12af8a7def4c3c34898393bd0228224e78c4d"
+  }
+}

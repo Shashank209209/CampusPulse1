@@ -1,0 +1,89 @@
+{
+  "protocol": {
+    "seed": 18473,
+    "injection_seed": 18474,
+    "start_date": "2027-02-01",
+    "rows": 50400,
+    "occupied_injections": 240,
+    "note": "Locked post-selection evaluation. No tuning or model changes from these results. Synthetic simulator, not real data."
+  },
+  "before": {
+    "precision": 0.5315091210613598,
+    "recall": 0.3735431235431235,
+    "f1": 0.43874058863791926,
+    "confusion_matrix": [
+      [
+        48119,
+        565
+      ],
+      [
+        1075,
+        641
+      ]
+    ],
+    "false_positive_rate": 0.011605455591159313,
+    "false_negative_rate": 0.6264568764568764,
+    "roc_auc": 0.9662334676661766,
+    "pr_auc": 0.42522059195226536,
+    "category_recall": {
+      "UNUSUAL_READING": 0.10655737704918032,
+      "UNUSUAL_CONSUMPTION": 0.3625,
+      "AC_LEFT_ON": 1.0,
+      "OVERNIGHT_COMPUTERS": 0.3010204081632653,
+      "WEEKEND_WASTE": 0.02531645569620253
+    },
+    "category_counts": {
+      "NORMAL": 48684,
+      "WEEKEND_WASTE": 553,
+      "AC_LEFT_ON": 409,
+      "OVERNIGHT_COMPUTERS": 392,
+      "UNUSUAL_CONSUMPTION": 240,
+      "UNUSUAL_READING": 122
+    }
+  },
+  "after": {
+    "precision": 0.5315091210613598,
+    "recall": 0.3735431235431235,
+    "f1": 0.43874058863791926,
+    "confusion_matrix": [
+      [
+        48119,
+        565
+      ],
+      [
+        1075,
+        641
+      ]
+    ],
+    "false_positive_rate": 0.011605455591159313,
+    "false_negative_rate": 0.6264568764568764,
+    "roc_auc": 0.9662576232547886,
+    "pr_auc": 0.43420169415320375,
+    "category_recall": {
+      "UNUSUAL_READING": 0.10655737704918032,
+      "UNUSUAL_CONSUMPTION": 0.3625,
+      "AC_LEFT_ON": 1.0,
+      "OVERNIGHT_COMPUTERS": 0.3010204081632653,
+      "WEEKEND_WASTE": 0.02531645569620253
+    },
+    "category_counts": {
+      "NORMAL": 48684,
+      "WEEKEND_WASTE": 553,
+      "AC_LEFT_ON": 409,
+      "OVERNIGHT_COMPUTERS": 392,
+      "UNUSUAL_CONSUMPTION": 240,
+      "UNUSUAL_READING": 122
+    }
+  },
+  "forecast": {
+    "n": 50400,
+    "coverage": 1.0,
+    "mae": 0.08292082271046004,
+    "rmse": 0.18539400344219,
+    "wape": 19.1284259231308,
+    "r2": 0.9347872710130796,
+    "mape": 19.357923161702498,
+    "mape_coverage": 0.6433134920634921,
+    "mape_min_kwh": 0.1
+  }
+}

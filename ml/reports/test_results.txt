@@ -1,0 +1,29 @@
+============================= test session starts =============================
+platform win32 -- Python 3.14.3, pytest-9.2.0, pluggy-1.7.0
+cachedir: ml\.pytest_cache
+rootdir: C:\Users\Sbi Csp\Desktop\Project\CampusPulse1
+collected 39 items
+
+ml\tests\test_core.py ...........                                        [ 28%]
+ml\tests\test_interactive.py ...........                                 [ 56%]
+ml\tests\test_refinement.py ........                                     [ 76%]
+ml\tests\test_trained_models.py ......                                   [ 92%]
+ml\tests\test_weather.py ...                                             [100%]
+
+============================== warnings summary ===============================
+ml/tests/test_core.py: 4 warnings
+ml/tests/test_interactive.py: 35 warnings
+ml/tests/test_refinement.py: 5 warnings
+ml/tests/test_trained_models.py: 11 warnings
+  C:\Users\Sbi Csp\Desktop\Project\CampusPulse1\ml\feature_engineering.py:24: Pandas4Warning: Series.dt.dayofweek is deprecated and will be removed in a future version. Use Series.dt.day_of_week instead.
+    x["hour"], x["minute"], x["day_of_week"], x["month"] = t.dt.hour, t.dt.minute, t.dt.dayofweek, t.dt.month
+
+ml/tests/test_core.py: 4 warnings
+ml/tests/test_interactive.py: 35 warnings
+ml/tests/test_refinement.py: 5 warnings
+ml/tests/test_trained_models.py: 11 warnings
+  C:\Users\Sbi Csp\Desktop\Project\CampusPulse1\ml\feature_engineering.py:25: Pandas4Warning: Series.dt.dayofweek is deprecated and will be removed in a future version. Use Series.dt.day_of_week instead.
+    x["is_weekend"] = (t.dt.dayofweek >= 5).astype(int)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 39 passed, 110 warnings in 19.45s ======================

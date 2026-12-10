@@ -1,0 +1,76 @@
+{
+  "residual": {
+    "precision": 0.7945484133441822,
+    "recall": 0.39735503560528995,
+    "f1": 0.5297707852977078,
+    "confusion_matrix": [
+      [
+        59380,
+        505
+      ],
+      [
+        2962,
+        1953
+      ]
+    ],
+    "false_positive_rate": 0.008432829590047592,
+    "false_negative_rate": 0.60264496439471,
+    "roc_auc": 0.9725196997194777,
+    "pr_auc": 0.7888829291826476
+  },
+  "isolation": {
+    "precision": 0.570561017929439,
+    "recall": 0.4014242115971516,
+    "f1": 0.4712767227994745,
+    "confusion_matrix": [
+      [
+        58400,
+        1485
+      ],
+      [
+        2942,
+        1973
+      ]
+    ],
+    "false_positive_rate": 0.02479752859647658,
+    "false_negative_rate": 0.5985757884028484,
+    "roc_auc": 0.9041808634402781,
+    "pr_auc": 0.5362951431360632
+  },
+  "combined": {
+    "precision": 0.926521907716169,
+    "recall": 0.9723296032553408,
+    "f1": 0.9488732254541844,
+    "confusion_matrix": [
+      [
+        59506,
+        379
+      ],
+      [
+        136,
+        4779
+      ]
+    ],
+    "false_positive_rate": 0.006328796860649579,
+    "false_negative_rate": 0.027670396744659206,
+    "roc_auc": 0.990287430358849,
+    "pr_auc": 0.9184479929229912
+  },
+  "category_recall": {
+    "MULTIPLE_EQUIPMENT_WASTE": 0.9873949579831933,
+    "LIGHTS_LEFT_ON": 0.961864406779661,
+    "PROJECTOR_LEFT_ON": 0.9553846153846154,
+    "FANS_LEFT_ON": 0.9769784172661871,
+    "UNUSUAL_CONSUMPTION": 0.6666666666666666,
+    "OVERNIGHT_COMPUTERS": 0.9649122807017544,
+    "EXCESSIVE_AC_USAGE": 0.8541666666666666,
+    "AC_LEFT_ON": 0.8783783783783784,
+    "WEEKEND_WASTE": 0.9964007198560288,
+    "HOLIDAY_WASTE": 1.0
+  },
+  "legitimate_unscheduled": {
+    "count": 334,
+    "flagged": 0
+  },
+  "evaluation_note": "Retrospective historical synthetic test; occupied utilization rule selected on validation and gated on new independent synthetic scenario."
+}

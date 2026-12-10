@@ -1,0 +1,9 @@
+{
+  "residual_kwh": 0.8312838258933739,
+  "isolation_score": 0.6422863985373712,
+  "device_runtime_minutes": 15,
+  "occupied_relative_min_kwh": 0.05,
+  "occupied_relative_residual": 0.7,
+  "occupied_utilization_min": 0.93,
+  "occupied_utilization_residual_min": 0.005
+}

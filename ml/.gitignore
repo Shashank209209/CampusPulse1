@@ -1,0 +1,14 @@
+.deps/
+.venv/
+cache/
+.pytest_cache/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+.ipynb_checkpoints/
+

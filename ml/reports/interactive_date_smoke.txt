@@ -1,0 +1,250 @@
+CampusPulse interactive ML testing | Synthetic campus data | No retraining
+
+1. Display trained model inventory
+2. Display LightGBM hyperparameters
+3. Display Isolation Forest hyperparameters
+4. Display forecasting evaluation metrics
+5. Display standalone Isolation Forest evaluation metrics
+6. Display combined anomaly detection metrics
+7. Compare original and retrained models
+8. Display independent synthetic evaluation results
+9. Test room-level energy forecasting
+10. Test building-level energy forecasting
+11. Test campus-level energy forecasting
+12. Test normal electricity consumption
+13. Test abnormal electricity consumption
+14. Generate SHAP explanations
+15. Display calibrated prediction intervals
+16. Verify live Open-Meteo Weather API
+17. Exit
+Select option (1-17): Available: R001, R002, R003, R004, R005, R006, R007, R008, R009, R010, R011, R012, R013, R014, R015, R016, R017, R018, R019, R020, R021, R022, R023, R024, R025, R026, R027, R028, R029, R030, R031, R032, R033, R034, R035, R036, R037, R038, R039, R040, R041, R042, R043, R044, R045, R046, R047, R048, R049, R050
+Room ID [R001]: Available dates for this room/building/scenario (180):
+2025-01-01 to 2025-03-31; 2026-09-03 to 2026-12-01
+Date YYYY-MM-DD or DD/MM/YYYY [Enter = 2026-12-01, ? = numbered list, q = cancel]: Date unavailable for this selection. Choose a listed date, type ? for numbered options, or press Enter for the latest available date.
+Date YYYY-MM-DD or DD/MM/YYYY [Enter = 2026-12-01, ? = numbered list, q = cancel]: Available: 00:00, 00:30, 01:00, 01:30, 02:00, 02:30, 03:00, 03:30, 04:00, 04:30, 05:00, 05:30, 06:00, 06:30, 07:00, 07:30, 08:00, 08:30, 09:00, 09:30, 10:00, 10:30, 11:00, 11:30, 12:00, 12:30, 13:00, 13:30, 14:00, 14:30, 15:00, 15:30, 16:00, 16:30, 17:00, 17:30, 18:00, 18:30, 19:00, 19:30, 20:00, 20:30, 21:00, 21:30, 22:00, 22:30, 23:00, 23:30
+Time IST (HH:MM) [00:00]: {
+  "mode": "HISTORICAL SYNTHETIC REPLAY",
+  "room_id": "R001",
+  "building_id": "B01",
+  "room_type": "classroom",
+  "timestamp_ist": "2026-11-05 00:00:00+05:30",
+  "expected_occupancy": 0,
+  "actual_occupancy": 0,
+  "outdoor_temperature_c": 21.6,
+  "equipment": [
+    {
+      "device": "AC",
+      "installed": 2,
+      "rated_watts_per_unit": 1649.0,
+      "runtime_minutes": 30.0,
+      "units_on": 2.0
+    },
+    {
+      "device": "Fans",
+      "installed": 4,
+      "rated_watts_per_unit": 80.0,
+      "runtime_minutes": 30.0,
+      "units_on": 4.0
+    },
+    {
+      "device": "Lights",
+      "installed": 7,
+      "rated_watts_per_unit": 17.0,
+      "runtime_minutes": 30.0,
+      "units_on": 7.0
+    },
+    {
+      "device": "Computers",
+      "installed": 0,
+      "rated_watts_per_unit": 199.0,
+      "runtime_minutes": 0.0,
+      "units_on": 0.0
+    },
+    {
+      "device": "Projectors",
+      "installed": 1,
+      "rated_watts_per_unit": 230.0,
+      "runtime_minutes": 30.0,
+      "units_on": 1.0
+    }
+  ],
+  "timestamp": "2026-11-04T18:30:00.000Z",
+  "predicted_energy_kwh": 0.034830205,
+  "lower_prediction_bound_kwh": 0.0,
+  "upper_prediction_bound_kwh": 0.149388514,
+  "observed_synthetic_kwh": 1.993,
+  "residual_kwh": 1.958169795,
+  "dataset_label": {
+    "is_anomaly": 1,
+    "type": "MULTIPLE_EQUIPMENT_WASTE"
+  },
+  "anomaly_score": 0.6844565975,
+  "detected": true,
+  "detailed_device_evidence_available": true,
+  "suspected_cause": "suspected lights, fans, projector, AC operation in empty room",
+  "supporting_evidence": [
+    "Flagged by combined ML or device-runtime evidence; inspection required",
+    "lights runtime maximum: 30.00 min",
+    "fans runtime maximum: 30.00 min",
+    "projector runtime maximum: 30.00 min",
+    "AC runtime maximum: 30.00 min",
+    "Empty throughout: True; AC runtime mean: 30.00 min; computer runtime mean: 0.00 min"
+  ],
+  "shap": {
+    "base_value_kwh": 0.33562137118188234,
+    "raw_prediction_kwh": 0.03483020500750935,
+    "predicted_energy_kwh": 0.03483020500750935,
+    "shap_contributions": [
+      {
+        "feature": "class_scheduled",
+        "value": "0",
+        "shap_value": -0.09187999846368598
+      },
+      {
+        "feature": "outdoor_temperature_c",
+        "value": "21.6",
+        "shap_value": -0.03668573871951873
+      },
+      {
+        "feature": "num_computers",
+        "value": "0",
+        "shap_value": -0.032387144058449155
+      },
+      {
+        "feature": "minutes_to_next_class",
+        "value": "600",
+        "shap_value": -0.028301458938383116
+      },
+      {
+        "feature": "num_fans",
+        "value": "4",
+        "shap_value": -0.026420300934707687
+      },
+      {
+        "feature": "month",
+        "value": "11",
+        "shap_value": -0.01676448938721781
+      },
+      {
+        "feature": "relative_humidity_percent",
+        "value": "94.0",
+        "shap_value": -0.01431940060457881
+      },
+      {
+        "feature": "cooling_degrees",
+        "value": "0.0",
+        "shap_value": -0.01243094724701783
+      },
+      {
+        "feature": "expected_occupancy",
+        "value": "0",
+        "shap_value": -0.010660058750213103
+      },
+      {
+        "feature": "room_capacity",
+        "value": "45",
+        "shap_value": -0.009128458717432359
+      },
+      {
+        "feature": "expected_occupancy_ratio",
+        "value": "0.0",
+        "shap_value": -0.007236918571730708
+      },
+      {
+        "feature": "time_sin",
+        "value": "0.0",
+        "shap_value": -0.00560836558484371
+      },
+      {
+        "feature": "area_sqft",
+        "value": "639",
+        "shap_value": -0.0050976994729584136
+      },
+      {
+        "feature": "room_type",
+        "value": "classroom",
+        "shap_value": -0.004154907851709756
+      },
+      {
+        "feature": "hour",
+        "value": "0",
+        "shap_value": 0.0025335940239354015
+      },
+      {
+        "feature": "installed_power_kw",
+        "value": "3.986",
+        "shap_value": -0.0020896815907774507
+      },
+      {
+        "feature": "room_id",
+        "value": "R001",
+        "shap_value": -0.001918340929778771
+      },
+      {
+        "feature": "day_of_week",
+        "value": "3",
+        "shap_value": 0.001713682685070255
+      },
+      {
+        "feature": "num_ac",
+        "value": "2",
+        "shap_value": 0.0005987398590968635
+      },
+      {
+        "feature": "time_cos",
+        "value": "1.0",
+        "shap_value": -0.0005729514730087175
+      },
+      {
+        "feature": "num_lights",
+        "value": "7",
+        "shap_value": -0.00031759906842766285
+      },
+      {
+        "feature": "is_weekend",
+        "value": "0",
+        "shap_value": 0.0002577383689838341
+      },
+      {
+        "feature": "num_projectors",
+        "value": "1",
+        "shap_value": 7.171729679600744e-05
+      },
+      {
+        "feature": "building_id",
+        "value": "B01",
+        "shap_value": 2.573861022946893e-05
+      },
+      {
+        "feature": "minute",
+        "value": "0",
+        "shap_value": -1.7916654044867737e-05
+      },
+      {
+        "feature": "is_holiday",
+        "value": "0",
+        "shap_value": 0.0
+      }
+    ],
+    "note": "SHAP explains forecast, not anomaly causation"
+  }
+}
+
+1. Display trained model inventory
+2. Display LightGBM hyperparameters
+3. Display Isolation Forest hyperparameters
+4. Display forecasting evaluation metrics
+5. Display standalone Isolation Forest evaluation metrics
+6. Display combined anomaly detection metrics
+7. Compare original and retrained models
+8. Display independent synthetic evaluation results
+9. Test room-level energy forecasting
+10. Test building-level energy forecasting
+11. Test campus-level energy forecasting
+12. Test normal electricity consumption
+13. Test abnormal electricity consumption
+14. Generate SHAP explanations
+15. Display calibrated prediction intervals
+16. Verify live Open-Meteo Weather API
+17. Exit
+Select option (1-17): Exiting CampusPulse.

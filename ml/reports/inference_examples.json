@@ -1,0 +1,206 @@
+{
+  "room_forecast": {
+    "timestamp": "2026-11-04T18:30:00.000Z",
+    "room_id": "R001",
+    "building_id": "B01",
+    "predicted_energy_kwh": 0.034830205,
+    "lower_prediction_bound_kwh": 0.0,
+    "upper_prediction_bound_kwh": 0.149388514
+  },
+  "building_forecast": {
+    "timestamp": "2026-11-04T18:30:00.000Z",
+    "predicted_energy_kwh": 0.6318308644,
+    "lower_prediction_bound_kwh": 0.0,
+    "upper_prediction_bound_kwh": 2.8310028097
+  },
+  "campus_forecast": {
+    "timestamp": "2026-11-04T18:30:00.000Z",
+    "predicted_energy_kwh": 1.8758692721,
+    "lower_prediction_bound_kwh": 0.0,
+    "upper_prediction_bound_kwh": 6.54424426
+  },
+  "batch_size": 100,
+  "anomaly_incident": {
+    "incident_id": "R005-2026-11-05T00:00:00+05:30",
+    "room_id": "R005",
+    "building_id": "B02",
+    "start_timestamp": "2026-11-05T00:00:00+05:30",
+    "end_timestamp": "2026-11-05T00:30:00+05:30",
+    "duration_minutes": 30,
+    "predicted_energy_kwh": 0.0398325788,
+    "observed_energy_kwh": 0.116,
+    "estimated_excess_energy_kwh": 0.0761674212,
+    "anomaly_score": 0.4663551897,
+    "severity": "low",
+    "suspected_cause": "suspected lights operation in empty room",
+    "supporting_evidence": [
+      "Flagged by combined ML or device-runtime evidence; inspection required",
+      "lights runtime maximum: 30.00 min",
+      "Empty throughout: True; AC runtime mean: 0.00 min; computer runtime mean: 0.00 min"
+    ],
+    "is_synthetic": true
+  },
+  "forecast_explanation_for_incident": {
+    "base_value_kwh": 0.33562137118188234,
+    "raw_prediction_kwh": 0.03983257880708521,
+    "predicted_energy_kwh": 0.03983257880708521,
+    "shap_contributions": [
+      {
+        "feature": "class_scheduled",
+        "value": "0",
+        "shap_value": -0.09103980940640301
+      },
+      {
+        "feature": "outdoor_temperature_c",
+        "value": "21.6",
+        "shap_value": -0.035136220429095616
+      },
+      {
+        "feature": "num_computers",
+        "value": "0",
+        "shap_value": -0.03230651920724528
+      },
+      {
+        "feature": "num_fans",
+        "value": "4",
+        "shap_value": -0.026131636811536085
+      },
+      {
+        "feature": "minutes_to_next_class",
+        "value": "540",
+        "shap_value": -0.02326110895996618
+      },
+      {
+        "feature": "month",
+        "value": "11",
+        "shap_value": -0.016661686993749803
+      },
+      {
+        "feature": "relative_humidity_percent",
+        "value": "94.0",
+        "shap_value": -0.013067124506675068
+      },
+      {
+        "feature": "installed_power_kw",
+        "value": "3.072",
+        "shap_value": -0.012705728210880085
+      },
+      {
+        "feature": "cooling_degrees",
+        "value": "0.0",
+        "shap_value": -0.011256903443866822
+      },
+      {
+        "feature": "expected_occupancy",
+        "value": "0",
+        "shap_value": -0.01045133256005727
+      },
+      {
+        "feature": "room_capacity",
+        "value": "45",
+        "shap_value": -0.008653954490712944
+      },
+      {
+        "feature": "expected_occupancy_ratio",
+        "value": "0.0",
+        "shap_value": -0.007235734892648315
+      },
+      {
+        "feature": "time_sin",
+        "value": "0.0",
+        "shap_value": -0.004809624765097458
+      },
+      {
+        "feature": "area_sqft",
+        "value": "620",
+        "shap_value": -0.004376368431803217
+      },
+      {
+        "feature": "room_type",
+        "value": "classroom",
+        "shap_value": -0.004111658019435503
+      },
+      {
+        "feature": "hour",
+        "value": "0",
+        "shap_value": 0.0020925670723155416
+      },
+      {
+        "feature": "room_id",
+        "value": "R005",
+        "shap_value": 0.0016704722973275596
+      },
+      {
+        "feature": "day_of_week",
+        "value": "3",
+        "shap_value": 0.0014982671423618664
+      },
+      {
+        "feature": "num_ac",
+        "value": "2",
+        "shap_value": 0.0006111549651785668
+      },
+      {
+        "feature": "time_cos",
+        "value": "1.0",
+        "shap_value": -0.0005341022578152176
+      },
+      {
+        "feature": "is_weekend",
+        "value": "0",
+        "shap_value": 0.0002847937159241927
+      },
+      {
+        "feature": "num_lights",
+        "value": "7",
+        "shap_value": -0.0002480551432156334
+      },
+      {
+        "feature": "num_projectors",
+        "value": "1",
+        "shap_value": 7.171729679600744e-05
+      },
+      {
+        "feature": "minute",
+        "value": "0",
+        "shap_value": -1.7916654044867737e-05
+      },
+      {
+        "feature": "building_id",
+        "value": "B02",
+        "shap_value": -1.2279680452392742e-05
+      },
+      {
+        "feature": "is_holiday",
+        "value": "0",
+        "shap_value": 0.0
+      }
+    ],
+    "note": "SHAP explains forecast, not anomaly causation"
+  },
+  "shap_reconciliation_error_kwh": 8.326672684688674e-17,
+  "model_files": {
+    "anomaly_feature_schema.json": 294,
+    "anomaly_thresholds.json": 277,
+    "anomaly_thresholds_original.json": 117,
+    "forecast_feature_schema.json": 1539,
+    "forecast_preprocessor.joblib": 536,
+    "isolation_forest.joblib": 3492381,
+    "lightgbm_model.joblib": 326964,
+    "model_metadata.json": 8196,
+    "prediction_interval_config.json": 210
+  },
+  "best_iteration": 55,
+  "top_shap_features": {
+    "class_scheduled": 0.21396266541504366,
+    "num_computers": 0.08171898720286398,
+    "installed_power_kw": 0.06209267208154986,
+    "outdoor_temperature_c": 0.040216524542561576,
+    "minutes_to_next_class": 0.03797077584444215,
+    "expected_occupancy": 0.02770488176920251,
+    "num_fans": 0.02344013550703012,
+    "relative_humidity_percent": 0.01993553529901055,
+    "expected_occupancy_ratio": 0.018011191015803143,
+    "month": 0.016481956597134126
+  }
+}

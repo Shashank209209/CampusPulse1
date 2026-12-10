@@ -1,0 +1,21 @@
+{
+  "next_day": "2026-12-12",
+  "historical": {
+    "status": "ok",
+    "source": "open_meteo_live",
+    "cache_source": "open_meteo_cache",
+    "rows": 48,
+    "alignment": true,
+    "cache_equal": true
+  },
+  "forecast": {
+    "status": "ok",
+    "source": "open_meteo_live",
+    "cache_source": "open_meteo_cache",
+    "rows": 48,
+    "alignment": true,
+    "cache_equal": true
+  },
+  "force_refresh": true,
+  "next_day_forecast": "generated"
+}
