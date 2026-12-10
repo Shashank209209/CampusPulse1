@@ -1,0 +1,42 @@
+# Node / Frontend
+node_modules/
+frontend/dist/
+frontend/build/
+frontend/.vite/
+npm-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+
+# Large generated datasets, model binaries & runtime weather caches
+data/campus_dataset.csv
+data/*.csv
+!data/*sample*.csv
+data/models/*.joblib
+data/models/*.pkl
+data/weather_cache/*.json
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+Desktop.ini
+.vscode/
+.idea/
