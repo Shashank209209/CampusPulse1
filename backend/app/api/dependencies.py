@@ -1,0 +1,43 @@
+from functools import lru_cache
+from pathlib import Path
+
+from app.core.errors import ServiceUnavailable
+from app.services.interfaces import CampusPulseBackend
+from app.services.dataset_repository import CampusDatasetRepository
+from app.services.mock_adapters import MockCampusPulseServices
+from app.core.config import get_settings
+from app.services.ml_adapter import DatasetMLCampusPulseServices
+from app.services.weather_service import OpenMeteoWeatherService
+
+
+@lru_cache
+def get_services() -> CampusPulseBackend:
+    """Single composition point for offline mocks or dataset/weather/ML adapters."""
+    settings = get_settings()
+    if settings.use_mock_services:
+        return MockCampusPulseServices()
+    backend_dir = _backend_dir()
+    dataset_path = backend_dir / "data" / "campus_dataset_merged.csv.gz"
+    if dataset_path.is_file():
+        repository = CampusDatasetRepository(dataset_path)
+        weather = OpenMeteoWeatherService(
+            latitude=settings.weather_latitude,
+            longitude=settings.weather_longitude,
+            location=settings.weather_location,
+            cache_dir=backend_dir / "data" / "weather_cache",
+            timeout_seconds=settings.weather_timeout_seconds,
+            cache_ttl_seconds=settings.weather_cache_ttl_seconds,
+        )
+        return DatasetMLCampusPulseServices(
+            repository,
+            weather,
+            backend_dir / "models",
+            tariff_per_kwh=settings.electricity_tariff_inr_per_kwh,
+            emission_factor_kg_per_kwh=settings.grid_emission_factor_kg_per_kwh,
+            optimization_max_runtime_seconds=settings.optimization_max_runtime_seconds,
+        )
+    raise ServiceUnavailable("Campus dataset")
+
+
+def _backend_dir() -> Path:
+    return Path(__file__).resolve().parents[2]
