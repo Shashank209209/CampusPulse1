@@ -1,0 +1,72 @@
+{
+  "result_file": "campus_dataset_merged.csv",
+  "result_rows": 432000,
+  "result_columns": 86,
+  "unique_room_ids": 50,
+  "canonical_building_ids": [
+    "B01",
+    "B02",
+    "B03"
+  ],
+  "key": "room_id + timestamp (timestamps include Asia/Kolkata offset); duplicate keys: 0",
+  "ordering": "merged by room_id then timestamp; each room history is chronological",
+  "sources": {
+    "current_2025": {
+      "source_file": "current_task4/campus_dataset.csv",
+      "rows": 216000,
+      "anomaly_rows": 2141,
+      "normal_energy_sum_kwh": 84006.4346999982,
+      "observed_energy_sum_kwh": 85992.31369999814
+    },
+    "provided_2026": {
+      "source_file": "uploaded/campus_dataset.csv",
+      "rows": 216000,
+      "anomaly_rows": 16275,
+      "normal_energy_sum_kwh": 40695.40443388751,
+      "observed_energy_sum_kwh": 67851.56869826063
+    }
+  },
+  "source_periods_do_not_overlap": true,
+  "combined_date_range": [
+    "2025-01-01T00:00:00+05:30",
+    "2026-12-01T23:30:00+05:30"
+  ],
+  "weather_json": {
+    "source_file": "bengaluru_2026-09-03_2026-12-02.json",
+    "api_time_zone": "Asia/Kolkata",
+    "hourly_records": 2184,
+    "hourly_coverage": [
+      "2026-09-03T00:00",
+      "2026-12-02T23:00"
+    ],
+    "campus_csv_half_hour_timestamps": 4320,
+    "interpolation": "linear interpolation between hourly samples; exact hours retained",
+    "rows_enriched": 216000,
+    "max_abs_temperature_difference_vs_existing_csv_c": 0.0,
+    "max_abs_humidity_difference_vs_existing_csv_pct_points": 0.0,
+    "extra_weather_only_date_added": false
+  },
+  "room_crosswalk": {
+    "method": "matched stable room IDs R001-R050 and normalized building IDs B1/B01 -> B01; canonical room type computer_lab -> laboratory",
+    "building_and_room_type_matches_after_normalization": 50,
+    "configuration_version_column": "configuration_version",
+    "warning": "Capacity and equipment metadata vary by source version; do not interpret as measured physical changes."
+  },
+  "missing_value_rule": "Blank means that the source schema did not provide that detailed field; it is not zero.",
+  "forecasting_guidance": {
+    "target": "normal_energy_kwh",
+    "exclude": [
+      "observed_energy_kwh",
+      "excess_energy_kwh",
+      "avoidable_energy_kwh",
+      "is_anomaly",
+      "anomaly_type",
+      "source_anomaly_type",
+      "runtime fields",
+      "device energy breakdown"
+    ],
+    "provenance_indicators": "use configuration_version and source_dataset",
+    "split_guidance": "respect chronological splits and complete timestamp boundaries"
+  },
+  "simulation_note": "All campus electricity readings, schedules, occupancies, room metadata and anomaly labels are synthetic. Weather observations are historical Open-Meteo data."
+}
