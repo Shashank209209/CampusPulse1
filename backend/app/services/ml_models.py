@@ -202,9 +202,11 @@ def encode_feature_values(values: dict[str, Any], category_maps: dict[str, dict[
 
 
 def anomaly_values_for_record(
-    record: CampusDatasetRecord, predicted_energy_kwh: float | None = None
+    record: CampusDatasetRecord,
+    predicted_energy_kwh: float | None = None,
+    features: dict[str, Any] | None = None,
 ) -> list[float]:
-    features = feature_values_for_record(record)
+    features = features if features is not None else feature_values_for_record(record)
     observed = record.observed_energy_kwh
     expected_base = record.normal_energy_kwh if predicted_energy_kwh is None else max(0.0, float(predicted_energy_kwh))
     return [

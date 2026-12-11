@@ -70,9 +70,9 @@ export default function WhatIfPage({ onSourceChange }) {
   const [useOperatingHours, setUseOperatingHours] = useState(false);
   const [operatingHours, setOperatingHours] = useState(8);
 
-  const [includeFactors, setIncludeFactors] = useState(true);
-  const [tariff, setTariff] = useState(8.0);
-  const [emissionFactor, setEmissionFactor] = useState(0.72);
+  const [includeFactors, setIncludeFactors] = useState(false);
+  const [tariff, setTariff] = useState("");
+  const [emissionFactor, setEmissionFactor] = useState("");
 
   const [pinnedBaseline, setPinnedBaseline] = useState(null);
   const [simResult, setSimResult] = useState(null);
@@ -112,8 +112,8 @@ export default function WhatIfPage({ onSourceChange }) {
       if (roomId !== "ALL") parameters.room_id = roomId;
       if (useOperatingHours) parameters.operating_hours = Number(operatingHours);
       if (includeFactors) {
-        parameters.tariff_inr_per_kwh = Number(tariff);
-        parameters.emission_factor_kg_per_kwh = Number(emissionFactor);
+        if (tariff !== "") parameters.tariff_inr_per_kwh = Number(tariff);
+        if (emissionFactor !== "") parameters.emission_factor_kg_per_kwh = Number(emissionFactor);
       }
 
       const simRes = await postSimulate({
@@ -131,8 +131,14 @@ export default function WhatIfPage({ onSourceChange }) {
         const saved = simRes.data?.energy_saved_kwh ?? 0;
         setSavings({
           energy_saved_kwh: saved,
-          money_saved: includeFactors ? Number((saved * tariff).toFixed(2)) : null,
-          co2_avoided_kg: includeFactors ? Number((saved * emissionFactor).toFixed(2)) : null,
+          money_saved:
+            includeFactors && tariff !== ""
+              ? Number((saved * Number(tariff)).toFixed(2))
+              : null,
+          co2_avoided_kg:
+            includeFactors && emissionFactor !== ""
+              ? Number((saved * Number(emissionFactor)).toFixed(2))
+              : null,
           savings_percentage: simRes.data?.savings_percentage,
         });
       }
@@ -380,7 +386,11 @@ export default function WhatIfPage({ onSourceChange }) {
                 <span>Apply Scenario Tariff & Grid Factor</span>
               </label>
               <span className="mono" style={{ fontSize: "0.78rem" }}>
-                {includeFactors ? `₹${tariff}/kWh · ${emissionFactor} kg CO₂` : "Null (Unset)"}
+                {includeFactors
+                  ? `${tariff === "" ? "No tariff override" : `₹${tariff}/kWh`} · ${
+                      emissionFactor === "" ? "No grid factor override" : `${emissionFactor} kg CO₂/kWh`
+                    }`
+                  : "Use backend configuration; otherwise null"}
               </span>
             </div>
             {includeFactors && (
@@ -389,10 +399,10 @@ export default function WhatIfPage({ onSourceChange }) {
                   Tariff (₹/kWh):
                   <input
                     type="number"
-                    step="0.5"
-                    min="1"
+                    step="0.01"
+                    min="0"
                     value={tariff}
-                    onChange={(e) => setTariff(Number(e.target.value))}
+                    onChange={(e) => setTariff(e.target.value)}
                     style={{ width: "100%", marginTop: "4px" }}
                   />
                 </label>
@@ -400,10 +410,10 @@ export default function WhatIfPage({ onSourceChange }) {
                   Grid CO₂ (kg/kWh):
                   <input
                     type="number"
-                    step="0.02"
-                    min="0.1"
+                    step="0.01"
+                    min="0"
                     value={emissionFactor}
-                    onChange={(e) => setEmissionFactor(Number(e.target.value))}
+                    onChange={(e) => setEmissionFactor(e.target.value)}
                     style={{ width: "100%", marginTop: "4px" }}
                   />
                 </label>

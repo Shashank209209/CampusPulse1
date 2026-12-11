@@ -30,8 +30,8 @@ export default function OptimizationPage({ onSourceChange }) {
   const [useCustomComfort, setUseCustomComfort] = useState(false);
   const [comfortMin, setComfortMin] = useState(21.0);
   const [comfortMax, setComfortMax] = useState(26.0);
-  const [tariff, setTariff] = useState(8.0);
-  const [emissionFactor, setEmissionFactor] = useState(0.72);
+  const [tariff, setTariff] = useState("");
+  const [emissionFactor, setEmissionFactor] = useState("");
 
   const [result, setResult] = useState(null);
   const [recs, setRecs] = useState(null);
@@ -64,10 +64,10 @@ export default function OptimizationPage({ onSourceChange }) {
         constraints.comfort_min_c = Number(comfortMin);
         constraints.comfort_max_c = Number(comfortMax);
       }
-      if (objective === "cost_savings") {
+      if (objective === "cost_savings" && tariff !== "") {
         constraints.tariff_inr_per_kwh = Number(tariff);
       }
-      if (objective === "carbon_reduction") {
+      if (objective === "carbon_reduction" && emissionFactor !== "") {
         constraints.emission_factor_kg_per_kwh = Number(emissionFactor);
       }
 
@@ -206,8 +206,8 @@ export default function OptimizationPage({ onSourceChange }) {
                 <span>Tariff (₹/kWh):</span>
                 <input
                   type="number"
-                  step="0.5"
-                  min="1"
+                  step="0.01"
+                  min="0"
                   value={tariff}
                   onChange={(e) => setTariff(e.target.value)}
                   style={{ width: "76px", padding: "5px 9px" }}
@@ -220,8 +220,8 @@ export default function OptimizationPage({ onSourceChange }) {
                 <span>Grid Factor (kg/kWh):</span>
                 <input
                   type="number"
-                  step="0.02"
-                  min="0.1"
+                  step="0.01"
+                  min="0"
                   value={emissionFactor}
                   onChange={(e) => setEmissionFactor(e.target.value)}
                   style={{ width: "76px", padding: "5px 9px" }}
@@ -347,8 +347,11 @@ export default function OptimizationPage({ onSourceChange }) {
                     {rec.estimated_impact?.energy_saved_kwh !== null &&
                       rec.estimated_impact?.energy_saved_kwh !== undefined && (
                         <span className="badge badge-ok">
-                          Est. {rec.estimated_impact.energy_saved_kwh.toFixed(2)} kWh (
-                          {rec.estimated_impact.savings_percentage ?? 0}%)
+                          Est. {rec.estimated_impact.energy_saved_kwh.toFixed(2)} kWh
+                          {rec.estimated_impact.savings_percentage !== null &&
+                          rec.estimated_impact.savings_percentage !== undefined
+                            ? ` (${rec.estimated_impact.savings_percentage}%)`
+                            : ""}
                         </span>
                       )}
                   </div>
@@ -358,6 +361,11 @@ export default function OptimizationPage({ onSourceChange }) {
                   {rec.reason && <p className="card-desc">{rec.reason}</p>}
                 </div>
               ))}
+              {recs && !recs.recommendations?.length && (
+                <p className="card-desc" role="status">
+                  {recs.message || "No recommendations are available for this room."}
+                </p>
+              )}
             </div>
           </div>
         </>

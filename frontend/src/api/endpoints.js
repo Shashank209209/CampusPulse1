@@ -19,6 +19,24 @@ const EQUIPMENT_COUNT_KEYS = {
   projectors: "num_projectors",
 };
 
+const inFlightRequests = new Map();
+
+function whileRequestIsInFlight(key, request) {
+  const existing = inFlightRequests.get(key);
+  if (existing) return existing;
+
+  const pending = Promise.resolve().then(request);
+  const shared = pending.finally(() => {
+    if (inFlightRequests.get(key) === shared) inFlightRequests.delete(key);
+  });
+  inFlightRequests.set(key, shared);
+  return shared;
+}
+
+function requestKey(path, params, options) {
+  return `${path}:${JSON.stringify(params ?? {})}:${options?.forceLive === true}`;
+}
+
 function normalizeRoomRecord(r) {
   const counts = {
     num_ac: null,
@@ -341,14 +359,15 @@ function adaptModelMetrics(payload) {
 
 // ---------------- Offline Fallback Builders ----------------
 function fallbackOverview() {
+  const buildings = new Set(roomsMock.rooms.map((room) => room.building_id));
   return {
     data_status: "placeholder",
-    message: "Offline Day 2 mock overview.",
+    message: "Illustrative offline mock overview.",
     is_simulated: true,
-    total_buildings: overviewMock.buildings.length,
-    total_rooms: 50,
+    total_buildings: buildings.size,
+    total_rooms: roomsMock.rooms.length,
     total_energy_consumption_kwh: overviewMock.kpis.total_observed_kwh,
-    energy_cost: overviewMock.kpis.potential_savings_inr,
+    energy_cost: null,
     trend: overviewMock.trend,
   };
 }
@@ -370,7 +389,7 @@ function fallbackRooms(params = {}) {
   }
   return {
     data_status: "placeholder",
-    message: "Offline Day 2 mock rooms.",
+    message: "Illustrative offline mock rooms.",
     is_simulated: true,
     rooms,
   };
@@ -379,7 +398,7 @@ function fallbackRooms(params = {}) {
 function fallbackWeather() {
   return {
     data_status: "placeholder",
-    message: "Offline mock weather.",
+    message: "Illustrative offline mock weather; these are not live Open-Meteo observations.",
     location: "Bengaluru, IN",
     timestamp: "2026-09-01T12:00:00+05:30",
     outdoor_temperature_c: 29.6,
@@ -387,14 +406,19 @@ function fallbackWeather() {
   };
 }
 
-function fallbackForecast() {
+function fallbackForecast(params = {}) {
+  const requestedHorizon = Number(params.horizon_hours ?? forecastMock.horizon_hours);
+  const fixtureMatches = !params.room_id && requestedHorizon === forecastMock.horizon_hours;
+  const points = fixtureMatches ? forecastMock.points : [];
   return {
     data_status: "placeholder",
-    message: "Offline Day 2 mock forecast.",
+    message: fixtureMatches
+      ? "Illustrative offline campus forecast fixture (24 hours)."
+      : `No illustrative offline forecast fixture is available for ${params.room_id || "the campus"} at ${requestedHorizon} hours. The bundled example covers a 24-hour campus forecast.`,
     is_simulated: true,
-    room_id: null,
-    total_raw_points: forecastMock.points.length,
-    points: forecastMock.points,
+    room_id: params.room_id || null,
+    total_raw_points: points.length,
+    points,
   };
 }
 
@@ -419,7 +443,7 @@ function fallbackAnomalies(params = {}) {
   }
   return {
     data_status: "placeholder",
-    message: "Offline Day 2 mock anomalies.",
+    message: "Illustrative offline mock anomalies.",
     is_simulated: true,
     incidents,
   };
@@ -442,39 +466,59 @@ function fallbackExplanation(id) {
   };
 }
 
+function fallbackOptimizationSchedules() {
+  const date = new Date(`${optimizationMock.date}T00:00:00Z`);
+  const weekday = ((date.getUTCDay() + 6) % 7) + 1;
+  const windows = [];
+  let start = null;
+  let end = null;
+  const flush = () => {
+    if (start !== null && end !== null) windows.push({ start, end });
+    start = null;
+    end = null;
+  };
+  const minutes = (time) => {
+    const [hour, minute] = time.split(":").map(Number);
+    return hour * 60 + minute;
+  };
+  const format = (value) =>
+    `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}:00`;
+
+  optimizationMock.slots.forEach((slot) => {
+    const slotStart = minutes(slot.time);
+    if (!slot.optimized_ac_on) {
+      flush();
+      return;
+    }
+    if (start !== null && slotStart !== end) flush();
+    if (start === null) start = slotStart;
+    end = slotStart + 30;
+  });
+  flush();
+
+  return windows.map(({ start: windowStart, end: windowEnd }) => ({
+    equipment_id: "air_conditioner",
+    room_id: optimizationMock.room_id,
+    start_time: format(windowStart),
+    end_time: format(windowEnd),
+    weekdays: [weekday],
+  }));
+}
+
 function fallbackOptimization(payload = {}) {
   const roomId = payload.room_ids?.[0] || optimizationMock.room_id;
+  const fixtureMatches = roomId === optimizationMock.room_id;
   return {
     data_status: "placeholder",
-    message: "Offline Day 2 mock optimization.",
-    optimization_status: "completed",
-    baseline_energy_kwh: optimizationMock.baseline_kwh,
-    optimized_energy_kwh: optimizationMock.optimized_kwh,
-    energy_saved_kwh: optimizationMock.energy_saved_kwh,
-    savings_percentage: optimizationMock.savings_pct,
-    recommended_schedules: [
-      {
-        equipment_id: "air_conditioner",
-        room_id: roomId,
-        start_time: "08:30:00",
-        end_time: "12:00:00",
-        weekdays: [1, 2, 3, 4, 5],
-      },
-      {
-        equipment_id: "fan",
-        room_id: roomId,
-        start_time: "09:00:00",
-        end_time: "12:00:00",
-        weekdays: [1, 2, 3, 4, 5],
-      },
-      {
-        equipment_id: "light_fixture",
-        room_id: roomId,
-        start_time: "09:00:00",
-        end_time: "12:00:00",
-        weekdays: [1, 2, 3, 4, 5],
-      },
-    ],
+    message: fixtureMatches
+      ? `Illustrative offline mock optimization fixture for ${optimizationMock.room_id}; no live solver ran.`
+      : `No illustrative offline optimization fixture is available for ${roomId}. The bundled example covers ${optimizationMock.room_id}.`,
+    optimization_status: fixtureMatches ? "completed" : "unavailable",
+    baseline_energy_kwh: fixtureMatches ? optimizationMock.baseline_kwh : null,
+    optimized_energy_kwh: fixtureMatches ? optimizationMock.optimized_kwh : null,
+    energy_saved_kwh: fixtureMatches ? optimizationMock.energy_saved_kwh : null,
+    savings_percentage: fixtureMatches ? optimizationMock.savings_pct : null,
+    recommended_schedules: fixtureMatches ? fallbackOptimizationSchedules() : [],
   };
 }
 
@@ -493,7 +537,7 @@ function fallbackSimulation(payload = {}) {
   const diff = Number((simulated - baseline).toFixed(2));
   return {
     data_status: "placeholder",
-    message: "Offline mock simulation.",
+    message: "Illustrative offline mock simulation; results are not live service output.",
     scenario_id: "scenario-mock",
     input_assumptions: p,
     simulated_energy_kwh: simulated,
@@ -507,39 +551,44 @@ function fallbackSimulation(payload = {}) {
 function fallbackSavings() {
   return {
     data_status: "placeholder",
-    message: "Offline mock savings.",
+    message: "Illustrative offline mock savings; money and CO₂ factors are not configured.",
     energy_saved_kwh: overviewMock.kpis.excess_kwh,
-    money_saved: overviewMock.kpis.potential_savings_inr,
-    co2_avoided_kg: overviewMock.kpis.avoidable_co2_kg,
+    money_saved: null,
+    co2_avoided_kg: null,
     savings_percentage: 12.16,
   };
 }
 
-function fallbackRecommendations() {
+function fallbackRecommendations(params = {}) {
+  const roomId = params.room_id;
+  const incident = anomaliesMock.incidents.find((item) => item.room_id === roomId) ||
+    (!roomId ? anomaliesMock.incidents[0] : null);
   return {
     data_status: "placeholder",
-    message: "Offline mock recommendations.",
-    recommendations: [
+    message: incident
+      ? "Illustrative offline mock recommendation based on a bundled anomaly record."
+      : `No illustrative offline recommendation fixture is available${roomId ? ` for ${roomId}` : ""}.`,
+    recommendations: incident ? [
       {
-        recommendation_id: "rec-mock-1",
-        room_id: "R001",
-        recommendation_text: "Review modeled schedule to cut idle post-class HVAC runtime.",
-        reason: "Offline mock fallback.",
+        recommendation_id: `rec-mock-${incident.id}`,
+        room_id: incident.room_id,
+        recommendation_text: `Review the flagged ${incident.anomaly_type.replaceAll("_", " ")} incident and verify the schedule against the available evidence.`,
+        reason: incident.evidence.join(" "),
         estimated_impact: {
-          energy_saved_kwh: 7.5,
+          energy_saved_kwh: incident.estimated_avoidable_kwh,
           money_saved: null,
           co2_avoided_kg: null,
-          savings_percentage: 45.45,
+          savings_percentage: null,
         },
       },
-    ],
+    ] : [],
   };
 }
 
 function fallbackMetrics() {
   return {
     data_status: "placeholder",
-    message: "Offline mock model metrics.",
+    message: "Illustrative offline mock model metrics.",
     model_name: "LightGBM (Mock)",
     mae: 0.24,
     rmse: 0.41,
@@ -561,61 +610,74 @@ export const checkBackendHealth = async () => {
 };
 
 export const getCampusOverview = (options = {}) =>
-  requestWithAdapter(
-    () => apiClient.get("/api/campus/overview"),
-    adaptOverview,
-    fallbackOverview,
-    options
+  whileRequestIsInFlight(requestKey("/api/campus/overview", {}, options), () =>
+    requestWithAdapter(
+      () => apiClient.get("/api/campus/overview"),
+      adaptOverview,
+      fallbackOverview,
+      options
+    )
   );
 
 export const getRooms = (params = {}, options = {}) => {
   const query = {};
   if (params.room_id) query.room_id = params.room_id;
   if (params.building && params.building !== "ALL") query.building = params.building;
-  return requestWithAdapter(
-    () => apiClient.get("/api/rooms", { params: query }),
-    adaptRooms,
-    () => fallbackRooms(query),
-    options
+  return whileRequestIsInFlight(requestKey("/api/rooms", query, options), () =>
+    requestWithAdapter(
+      () => apiClient.get("/api/rooms", { params: query }),
+      adaptRooms,
+      () => fallbackRooms(query),
+      options
+    )
   );
 };
 
 export const getWeather = (params = {}, options = {}) =>
-  requestWithAdapter(
-    () => apiClient.get("/api/weather", { params }),
-    adaptWeather,
-    fallbackWeather,
-    options
+  whileRequestIsInFlight(requestKey("/api/weather", params, options), () =>
+    requestWithAdapter(
+      () => apiClient.get("/api/weather", { params }),
+      adaptWeather,
+      fallbackWeather,
+      options
+    )
   );
 
 export const getForecast = (params = {}, options = {}) => {
   const query = { horizon_hours: params.horizon_hours || 24 };
   if (params.room_id) query.room_id = params.room_id;
-  return requestWithAdapter(
-    () => apiClient.get("/api/forecast", { params: query }),
-    (payload) => adaptForecast(payload, params),
-    fallbackForecast,
-    options
+  return whileRequestIsInFlight(requestKey("/api/forecast", query, options), () =>
+    requestWithAdapter(
+      () => apiClient.get("/api/forecast", { params: query }),
+      (payload) => adaptForecast(payload, params),
+      () => fallbackForecast(query),
+      options
+    )
   );
 };
 
 export const getAnomalies = (params = {}, options = {}) => {
   const query = {};
   if (params.room_id) query.room_id = params.room_id;
-  return requestWithAdapter(
-    () => apiClient.get("/api/anomalies", { params: query }),
-    adaptAnomalies,
-    () => fallbackAnomalies(query),
-    options
+  return whileRequestIsInFlight(requestKey("/api/anomalies", query, options), () =>
+    requestWithAdapter(
+      // A cold all-campus scan over the full dataset can take several minutes.
+      () => apiClient.get("/api/anomalies", { params: query, timeout: 240000 }),
+      adaptAnomalies,
+      () => fallbackAnomalies(query),
+      options
+    )
   );
 };
 
 export const getExplanation = (id, options = {}) =>
-  requestWithAdapter(
-    () => apiClient.get(`/api/explanations/${encodeURIComponent(id)}`),
-    adaptExplanation,
-    () => fallbackExplanation(id),
-    options
+  whileRequestIsInFlight(requestKey(`/api/explanations/${id}`, {}, options), () =>
+    requestWithAdapter(
+      () => apiClient.get(`/api/explanations/${encodeURIComponent(id)}`),
+      adaptExplanation,
+      () => fallbackExplanation(id),
+      options
+    )
   );
 
 export const postOptimize = (payload = {}, options = {}) =>
@@ -637,29 +699,35 @@ export const postSimulate = (payload = {}, options = {}) =>
 export const getSavings = (params = {}, options = {}) => {
   const query = {};
   if (params.period) query.period = params.period;
-  return requestWithAdapter(
-    () => apiClient.get("/api/savings", { params: query }),
-    adaptSavings,
-    fallbackSavings,
-    options
+  return whileRequestIsInFlight(requestKey("/api/savings", query, options), () =>
+    requestWithAdapter(
+      () => apiClient.get("/api/savings", { params: query }),
+      adaptSavings,
+      fallbackSavings,
+      options
+    )
   );
 };
 
 export const getRecommendations = (params = {}, options = {}) => {
   const query = {};
   if (params.room_id) query.room_id = params.room_id;
-  return requestWithAdapter(
-    () => apiClient.get("/api/recommendations", { params: query }),
-    adaptRecommendations,
-    fallbackRecommendations,
-    options
+  return whileRequestIsInFlight(requestKey("/api/recommendations", query, options), () =>
+    requestWithAdapter(
+      () => apiClient.get("/api/recommendations", { params: query }),
+      adaptRecommendations,
+      () => fallbackRecommendations(query),
+      options
+    )
   );
 };
 
 export const getModelMetrics = (options = {}) =>
-  requestWithAdapter(
-    () => apiClient.get("/api/model/metrics"),
-    adaptModelMetrics,
-    fallbackMetrics,
-    options
+  whileRequestIsInFlight(requestKey("/api/model/metrics", {}, options), () =>
+    requestWithAdapter(
+      () => apiClient.get("/api/model/metrics"),
+      adaptModelMetrics,
+      fallbackMetrics,
+      options
+    )
   );

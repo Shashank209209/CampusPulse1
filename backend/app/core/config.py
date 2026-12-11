@@ -10,7 +10,12 @@ class Settings(BaseSettings):
     app_name: str = "CampusPulse API"
     app_env: Literal["development", "production"] = "development"
     api_prefix: str = ""
-    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    cors_origins: list[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
     log_level: str = "INFO"
     use_mock_services: bool = False
     ml_model_source: Literal["person3", "backend"] = "person3"
