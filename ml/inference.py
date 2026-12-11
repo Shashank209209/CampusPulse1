@@ -24,5 +24,6 @@ def get_anomaly_incidents(rows):
     import pandas as pd
     return incidents(pd.DataFrame(detect_anomalies(rows)))
 def get_model_metrics():
-    return {"forecasting":read_json(REPORT_DIR/"forecast_metrics.json"),"anomaly_detection":read_json(REPORT_DIR/"anomaly_metrics.json"),"ashrae_disclosure":"Synthetic data; ASHRAE GEPIII not evaluated."}
+    m=load_models(); directory=m.get("report_dir",REPORT_DIR)
+    return {"forecasting":read_json(directory/"forecast_metrics.json"),"anomaly_detection":read_json(directory/"anomaly_metrics.json"),"ashrae_disclosure":"Synthetic data; ASHRAE GEPIII not evaluated.","profile":m.get("profile","production")}
 

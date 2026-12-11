@@ -1,0 +1,534 @@
+{
+  "protocol": {
+    "dataset": "data/campus_dataset_merged.csv.gz",
+    "historical_train_rows": 302400,
+    "historical_validation_rows": 64800,
+    "historical_test_rows": 64800,
+    "training_augmentation_seeds": [
+      [
+        95011,
+        95012,
+        "2027-01-04"
+      ],
+      [
+        95021,
+        95022,
+        "2027-02-01"
+      ],
+      [
+        95031,
+        95032,
+        "2027-03-01"
+      ]
+    ],
+    "detector_monitor_seeds": [
+      [
+        95101,
+        95102,
+        "2027-01-11"
+      ],
+      [
+        95111,
+        95112,
+        "2027-02-08"
+      ],
+      [
+        95121,
+        95122,
+        "2027-03-08"
+      ]
+    ],
+    "threshold_selection_seeds": [
+      [
+        95201,
+        95202,
+        "2027-04-05"
+      ],
+      [
+        95211,
+        95212,
+        "2027-05-03"
+      ],
+      [
+        95221,
+        95222,
+        "2027-05-31"
+      ]
+    ],
+    "locked_test_seeds": [
+      [
+        95301,
+        95302,
+        "2027-07-05"
+      ],
+      [
+        95311,
+        95312,
+        "2027-08-02"
+      ],
+      [
+        95321,
+        95322,
+        "2027-08-30"
+      ]
+    ],
+    "locked_test_note": "New simulator seeds; no threshold selection or model changes after this evaluation.",
+    "simulated_data_only": true
+  },
+  "validation_threshold_objective": 0.6807622863167248,
+  "selected_thresholds": {
+    "residual_kwh": 1.0,
+    "isolation_score": 0.42,
+    "device_runtime_minutes": 15,
+    "occupied_relative_min_kwh": 0.05,
+    "occupied_relative_residual": 1.0,
+    "occupied_utilization_min": 0.93,
+    "occupied_utilization_residual_min": 0.005
+  },
+  "validation_by_domain": {
+    "historical_validation": {
+      "precision": 0.9187438665358194,
+      "recall": 0.9776524644945698,
+      "f1": 0.9472832135991096,
+      "unusual_consumption_recall": 0.7142857142857143
+    },
+    "validation_95201": {
+      "precision": 0.6799083269671505,
+      "recall": 0.49776286353467564,
+      "f1": 0.5747497578301582,
+      "unusual_consumption_recall": 0.6416666666666667
+    },
+    "validation_95211": {
+      "precision": 0.7068239258635215,
+      "recall": 0.47970268724985704,
+      "f1": 0.5715258855585831,
+      "unusual_consumption_recall": 0.6208333333333333
+    },
+    "validation_95221": {
+      "precision": 0.6790513833992095,
+      "recall": 0.5292667898952557,
+      "f1": 0.5948753462603878,
+      "unusual_consumption_recall": 0.625
+    }
+  },
+  "evaluations": {
+    "historical_test": {
+      "original": {
+        "forecast": {
+          "n": 64800,
+          "coverage": 1.0,
+          "mae": 0.07603342573018439,
+          "rmse": 0.23793097647138847,
+          "wape": 44.434613175996894,
+          "r2": 0.8566151877298445,
+          "mape": 41.497778029145685,
+          "mape_coverage": 0.1339969135802469,
+          "mape_min_kwh": 0.1
+        },
+        "anomaly": {
+          "precision": 0.926521907716169,
+          "recall": 0.9723296032553408,
+          "f1": 0.9488732254541844,
+          "confusion_matrix": [
+            [
+              59506,
+              379
+            ],
+            [
+              136,
+              4779
+            ]
+          ],
+          "false_positive_rate": 0.006328796860649579,
+          "false_negative_rate": 0.027670396744659206,
+          "roc_auc": 0.990287430358849,
+          "pr_auc": 0.9184479929229912,
+          "category_recall": {
+            "MULTIPLE_EQUIPMENT_WASTE": 0.9873949579831933,
+            "LIGHTS_LEFT_ON": 0.961864406779661,
+            "PROJECTOR_LEFT_ON": 0.9553846153846154,
+            "FANS_LEFT_ON": 0.9769784172661871,
+            "UNUSUAL_CONSUMPTION": 0.6666666666666666,
+            "OVERNIGHT_COMPUTERS": 0.9649122807017544,
+            "EXCESSIVE_AC_USAGE": 0.8541666666666666,
+            "AC_LEFT_ON": 0.8783783783783784,
+            "WEEKEND_WASTE": 0.9964007198560288,
+            "HOLIDAY_WASTE": 1.0
+          },
+          "category_counts": {
+            "NORMAL": 59885,
+            "WEEKEND_WASTE": 1667,
+            "MULTIPLE_EQUIPMENT_WASTE": 714,
+            "LIGHTS_LEFT_ON": 708,
+            "FANS_LEFT_ON": 695,
+            "PROJECTOR_LEFT_ON": 650,
+            "HOLIDAY_WASTE": 158,
+            "OVERNIGHT_COMPUTERS": 114,
+            "UNUSUAL_CONSUMPTION": 87,
+            "AC_LEFT_ON": 74,
+            "EXCESSIVE_AC_USAGE": 48
+          }
+        }
+      },
+      "robust_challenger": {
+        "forecast": {
+          "n": 64800,
+          "coverage": 1.0,
+          "mae": 0.06601019084751959,
+          "rmse": 0.2497038776312509,
+          "wape": 38.57694517661122,
+          "r2": 0.8420746852217653,
+          "mape": 35.375614210661176,
+          "mape_coverage": 0.1339969135802469,
+          "mape_min_kwh": 0.1
+        },
+        "anomaly": {
+          "precision": 0.922422131940414,
+          "recall": 0.9700915564598169,
+          "f1": 0.9456564855216184,
+          "confusion_matrix": [
+            [
+              59484,
+              401
+            ],
+            [
+              147,
+              4768
+            ]
+          ],
+          "false_positive_rate": 0.006696167654671454,
+          "false_negative_rate": 0.029908443540183113,
+          "roc_auc": 0.989057558693158,
+          "pr_auc": 0.906288265373612,
+          "category_recall": {
+            "MULTIPLE_EQUIPMENT_WASTE": 0.9873949579831933,
+            "LIGHTS_LEFT_ON": 0.961864406779661,
+            "PROJECTOR_LEFT_ON": 0.9553846153846154,
+            "FANS_LEFT_ON": 0.9769784172661871,
+            "UNUSUAL_CONSUMPTION": 0.5977011494252874,
+            "OVERNIGHT_COMPUTERS": 1.0,
+            "EXCESSIVE_AC_USAGE": 0.7916666666666666,
+            "AC_LEFT_ON": 0.7972972972972973,
+            "WEEKEND_WASTE": 0.9964007198560288,
+            "HOLIDAY_WASTE": 1.0
+          },
+          "category_counts": {
+            "NORMAL": 59885,
+            "WEEKEND_WASTE": 1667,
+            "MULTIPLE_EQUIPMENT_WASTE": 714,
+            "LIGHTS_LEFT_ON": 708,
+            "FANS_LEFT_ON": 695,
+            "PROJECTOR_LEFT_ON": 650,
+            "HOLIDAY_WASTE": 158,
+            "OVERNIGHT_COMPUTERS": 114,
+            "UNUSUAL_CONSUMPTION": 87,
+            "AC_LEFT_ON": 74,
+            "EXCESSIVE_AC_USAGE": 48
+          }
+        }
+      }
+    },
+    "locked_test_95301": {
+      "original": {
+        "forecast": {
+          "n": 50400,
+          "coverage": 1.0,
+          "mae": 0.09064701097265683,
+          "rmse": 0.2004746457122166,
+          "wape": 20.88026986828338,
+          "r2": 0.924175054293955,
+          "mape": 25.445130555250095,
+          "mape_coverage": 0.6403174603174603,
+          "mape_min_kwh": 0.1
+        },
+        "anomaly": {
+          "precision": 0.4976494291470786,
+          "recall": 0.44238805970149253,
+          "f1": 0.4683944374209861,
+          "confusion_matrix": [
+            [
+              47977,
+              748
+            ],
+            [
+              934,
+              741
+            ]
+          ],
+          "false_positive_rate": 0.015351462288353001,
+          "false_negative_rate": 0.5576119402985075,
+          "roc_auc": 0.9350912201435103,
+          "pr_auc": 0.37632998866363093,
+          "category_recall": {
+            "UNUSUAL_READING": 0.12096774193548387,
+            "AC_LEFT_ON": 1.0,
+            "UNUSUAL_CONSUMPTION": 0.6916666666666667,
+            "OVERNIGHT_COMPUTERS": 0.3421686746987952,
+            "WEEKEND_WASTE": 0.020491803278688523
+          },
+          "category_counts": {
+            "NORMAL": 48725,
+            "WEEKEND_WASTE": 488,
+            "OVERNIGHT_COMPUTERS": 415,
+            "AC_LEFT_ON": 408,
+            "UNUSUAL_CONSUMPTION": 240,
+            "UNUSUAL_READING": 124
+          }
+        }
+      },
+      "robust_challenger": {
+        "forecast": {
+          "n": 50400,
+          "coverage": 1.0,
+          "mae": 0.12628816846065496,
+          "rmse": 0.20574036011925567,
+          "wape": 29.090104685582247,
+          "r2": 0.9201394696382915,
+          "mape": 52.15168813458037,
+          "mape_coverage": 0.6403174603174603,
+          "mape_min_kwh": 0.1
+        },
+        "anomaly": {
+          "precision": 0.7424242424242424,
+          "recall": 0.46805970149253734,
+          "f1": 0.5741486634932259,
+          "confusion_matrix": [
+            [
+              48453,
+              272
+            ],
+            [
+              891,
+              784
+            ]
+          ],
+          "false_positive_rate": 0.005582349923037455,
+          "false_negative_rate": 0.5319402985074627,
+          "roc_auc": 0.9332846817732783,
+          "pr_auc": 0.48728432464459603,
+          "category_recall": {
+            "UNUSUAL_READING": 0.9596774193548387,
+            "AC_LEFT_ON": 0.8235294117647058,
+            "UNUSUAL_CONSUMPTION": 0.6583333333333333,
+            "OVERNIGHT_COMPUTERS": 0.3421686746987952,
+            "WEEKEND_WASTE": 0.05942622950819672
+          },
+          "category_counts": {
+            "NORMAL": 48725,
+            "WEEKEND_WASTE": 488,
+            "OVERNIGHT_COMPUTERS": 415,
+            "AC_LEFT_ON": 408,
+            "UNUSUAL_CONSUMPTION": 240,
+            "UNUSUAL_READING": 124
+          }
+        }
+      }
+    },
+    "locked_test_95311": {
+      "original": {
+        "forecast": {
+          "n": 50400,
+          "coverage": 1.0,
+          "mae": 0.09013884324342937,
+          "rmse": 0.19935709994035744,
+          "wape": 20.78628350327524,
+          "r2": 0.9246567149842909,
+          "mape": 25.41206302359363,
+          "mape_coverage": 0.643531746031746,
+          "mape_min_kwh": 0.1
+        },
+        "anomaly": {
+          "precision": 0.5080701754385964,
+          "recall": 0.44885306881587106,
+          "f1": 0.47662936142198814,
+          "confusion_matrix": [
+            [
+              48086,
+              701
+            ],
+            [
+              889,
+              724
+            ]
+          ],
+          "false_positive_rate": 0.014368581794330457,
+          "false_negative_rate": 0.5511469311841289,
+          "roc_auc": 0.9354039157347199,
+          "pr_auc": 0.36769510160503177,
+          "category_recall": {
+            "UNUSUAL_READING": 0.10483870967741936,
+            "UNUSUAL_CONSUMPTION": 0.7125,
+            "OVERNIGHT_COMPUTERS": 0.3132832080200501,
+            "AC_LEFT_ON": 1.0,
+            "WEEKEND_WASTE": 0.004576659038901602
+          },
+          "category_counts": {
+            "NORMAL": 48787,
+            "WEEKEND_WASTE": 437,
+            "AC_LEFT_ON": 413,
+            "OVERNIGHT_COMPUTERS": 399,
+            "UNUSUAL_CONSUMPTION": 240,
+            "UNUSUAL_READING": 124
+          }
+        }
+      },
+      "robust_challenger": {
+        "forecast": {
+          "n": 50400,
+          "coverage": 1.0,
+          "mae": 0.12469787854644719,
+          "rmse": 0.20397280376503385,
+          "wape": 28.755699124332587,
+          "r2": 0.9211274887930803,
+          "mape": 52.37393890289332,
+          "mape_coverage": 0.643531746031746,
+          "mape_min_kwh": 0.1
+        },
+        "anomaly": {
+          "precision": 0.7424975798644724,
+          "recall": 0.4755114693118413,
+          "f1": 0.5797430083144369,
+          "confusion_matrix": [
+            [
+              48521,
+              266
+            ],
+            [
+              846,
+              767
+            ]
+          ],
+          "false_positive_rate": 0.005452272121671757,
+          "false_negative_rate": 0.5244885306881587,
+          "roc_auc": 0.9360066407576002,
+          "pr_auc": 0.48768136172151716,
+          "category_recall": {
+            "UNUSUAL_READING": 0.9354838709677419,
+            "UNUSUAL_CONSUMPTION": 0.6833333333333333,
+            "OVERNIGHT_COMPUTERS": 0.3132832080200501,
+            "AC_LEFT_ON": 0.8498789346246973,
+            "WEEKEND_WASTE": 0.02517162471395881
+          },
+          "category_counts": {
+            "NORMAL": 48787,
+            "WEEKEND_WASTE": 437,
+            "AC_LEFT_ON": 413,
+            "OVERNIGHT_COMPUTERS": 399,
+            "UNUSUAL_CONSUMPTION": 240,
+            "UNUSUAL_READING": 124
+          }
+        }
+      }
+    },
+    "locked_test_95321": {
+      "original": {
+        "forecast": {
+          "n": 50400,
+          "coverage": 1.0,
+          "mae": 0.09027579795117771,
+          "rmse": 0.20007065606412033,
+          "wape": 20.84493635310068,
+          "r2": 0.9239769664258736,
+          "mape": 25.576787260285695,
+          "mape_coverage": 0.6404166666666666,
+          "mape_min_kwh": 0.1
+        },
+        "anomaly": {
+          "precision": 0.5229295003422314,
+          "recall": 0.4531435349940688,
+          "f1": 0.48554178582777247,
+          "confusion_matrix": [
+            [
+              48017,
+              697
+            ],
+            [
+              922,
+              764
+            ]
+          ],
+          "false_positive_rate": 0.014308001806462209,
+          "false_negative_rate": 0.5468564650059312,
+          "roc_auc": 0.9364167503248801,
+          "pr_auc": 0.3858935159706017,
+          "category_recall": {
+            "AC_LEFT_ON": 1.0,
+            "UNUSUAL_READING": 0.184,
+            "UNUSUAL_CONSUMPTION": 0.6666666666666666,
+            "OVERNIGHT_COMPUTERS": 0.3779527559055118,
+            "WEEKEND_WASTE": 0.011787819253438114
+          },
+          "category_counts": {
+            "NORMAL": 48714,
+            "WEEKEND_WASTE": 509,
+            "AC_LEFT_ON": 431,
+            "OVERNIGHT_COMPUTERS": 381,
+            "UNUSUAL_CONSUMPTION": 240,
+            "UNUSUAL_READING": 125
+          }
+        }
+      },
+      "robust_challenger": {
+        "forecast": {
+          "n": 50400,
+          "coverage": 1.0,
+          "mae": 0.12464632507587159,
+          "rmse": 0.20488105943237037,
+          "wape": 28.781188001900624,
+          "r2": 0.9202772951227866,
+          "mape": 51.57296958776728,
+          "mape_coverage": 0.6404166666666666,
+          "mape_min_kwh": 0.1
+        },
+        "anomaly": {
+          "precision": 0.7454890788224121,
+          "recall": 0.4655990510083037,
+          "f1": 0.5732018985031033,
+          "confusion_matrix": [
+            [
+              48446,
+              268
+            ],
+            [
+              901,
+              785
+            ]
+          ],
+          "false_positive_rate": 0.005501498542513446,
+          "false_negative_rate": 0.5344009489916963,
+          "roc_auc": 0.9337101374273965,
+          "pr_auc": 0.5068802446180417,
+          "category_recall": {
+            "AC_LEFT_ON": 0.8074245939675174,
+            "UNUSUAL_READING": 0.96,
+            "UNUSUAL_CONSUMPTION": 0.6291666666666667,
+            "OVERNIGHT_COMPUTERS": 0.3779527559055118,
+            "WEEKEND_WASTE": 0.043222003929273084
+          },
+          "category_counts": {
+            "NORMAL": 48714,
+            "WEEKEND_WASTE": 509,
+            "AC_LEFT_ON": 431,
+            "OVERNIGHT_COMPUTERS": 381,
+            "UNUSUAL_CONSUMPTION": 240,
+            "UNUSUAL_READING": 125
+          }
+        }
+      }
+    }
+  },
+  "gates": {
+    "historical_forecast_mae_nonregression": true,
+    "mean_locked_synthetic_forecast_mae_nonregression": false,
+    "historical_anomaly_f1_within_2_points": true,
+    "mean_locked_synthetic_anomaly_f1_nonregression": true,
+    "mean_locked_synthetic_unusual_recall_within_5_points": true
+  },
+  "decision": "retain production models; candidate did not pass every multi-domain gate",
+  "production_artifacts_unchanged": true,
+  "candidate_artifact_sizes_bytes": {
+    "lightgbm_model.joblib": 222215,
+    "forecast_preprocessor.joblib": 536,
+    "isolation_forest.joblib": 3759261
+  }
+}
