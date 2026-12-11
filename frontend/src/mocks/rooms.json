@@ -1,0 +1,155 @@
+{
+  "is_simulated": true,
+  "rooms": [
+    {
+      "room_id": "LAB_201",
+      "building_id": "BLD_A",
+      "room_type": "laboratory",
+      "capacity": 60,
+      "area_sqft": 950.0,
+      "installed_power_kw": 14.5,
+      "equipment": { "num_ac": 2, "num_fans": 6, "num_lights": 10, "num_computers": 40, "num_projectors": 1 },
+      "class_scheduled": false,
+      "expected_occupancy": 0,
+      "indoor_temperature": 23.4,
+      "latest_normal_kwh": 0.3,
+      "latest_observed_kwh": 3.3,
+      "excess_kwh": 3.0,
+      "timetable_slots": [
+        { "start_time": "09:00", "end_time": "12:00", "course": "Data Structures Lab", "expected_occupancy": 48 },
+        { "start_time": "15:00", "end_time": "17:00", "course": "AI & ML Lab", "expected_occupancy": 42 }
+      ]
+    },
+    {
+      "room_id": "CR_101",
+      "building_id": "BLD_A",
+      "room_type": "classroom",
+      "capacity": 70,
+      "area_sqft": 780.0,
+      "installed_power_kw": 5.8,
+      "equipment": { "num_ac": 2, "num_fans": 6, "num_lights": 8, "num_computers": 1, "num_projectors": 1 },
+      "class_scheduled": true,
+      "expected_occupancy": 58,
+      "indoor_temperature": 24.6,
+      "latest_normal_kwh": 2.4,
+      "latest_observed_kwh": 2.5,
+      "excess_kwh": 0.1,
+      "timetable_slots": [
+        { "start_time": "09:00", "end_time": "11:00", "course": "Operating Systems", "expected_occupancy": 58 },
+        { "start_time": "11:30", "end_time": "13:30", "course": "Computer Networks", "expected_occupancy": 62 },
+        { "start_time": "14:30", "end_time": "16:30", "course": "Database Systems", "expected_occupancy": 55 }
+      ]
+    },
+    {
+      "room_id": "CR_102",
+      "building_id": "BLD_A",
+      "room_type": "classroom",
+      "capacity": 65,
+      "area_sqft": 740.0,
+      "installed_power_kw": 5.4,
+      "equipment": { "num_ac": 2, "num_fans": 6, "num_lights": 8, "num_computers": 1, "num_projectors": 1 },
+      "class_scheduled": false,
+      "expected_occupancy": 0,
+      "indoor_temperature": 25.1,
+      "latest_normal_kwh": 0.2,
+      "latest_observed_kwh": 1.9,
+      "excess_kwh": 1.7,
+      "timetable_slots": [
+        { "start_time": "09:00", "end_time": "12:00", "course": "Discrete Mathematics", "expected_occupancy": 52 },
+        { "start_time": "14:00", "end_time": "16:00", "course": "Software Engineering", "expected_occupancy": 49 }
+      ]
+    },
+    {
+      "room_id": "LAB_105",
+      "building_id": "BLD_B",
+      "room_type": "laboratory",
+      "capacity": 50,
+      "area_sqft": 880.0,
+      "installed_power_kw": 16.2,
+      "equipment": { "num_ac": 3, "num_fans": 4, "num_lights": 12, "num_computers": 50, "num_projectors": 1 },
+      "class_scheduled": false,
+      "expected_occupancy": 0,
+      "indoor_temperature": 22.9,
+      "latest_normal_kwh": 0.6,
+      "latest_observed_kwh": 4.2,
+      "excess_kwh": 3.6,
+      "timetable_slots": [
+        { "start_time": "10:00", "end_time": "13:00", "course": "Embedded Systems Lab", "expected_occupancy": 44 },
+        { "start_time": "14:00", "end_time": "17:00", "course": "IoT Prototyping", "expected_occupancy": 40 }
+      ]
+    },
+    {
+      "room_id": "CR_204",
+      "building_id": "BLD_B",
+      "room_type": "classroom",
+      "capacity": 60,
+      "area_sqft": 720.0,
+      "installed_power_kw": 5.2,
+      "equipment": { "num_ac": 2, "num_fans": 5, "num_lights": 8, "num_computers": 1, "num_projectors": 1 },
+      "class_scheduled": false,
+      "expected_occupancy": 0,
+      "indoor_temperature": 26.2,
+      "latest_normal_kwh": 0.15,
+      "latest_observed_kwh": 0.85,
+      "excess_kwh": 0.7,
+      "timetable_slots": [
+        { "start_time": "09:00", "end_time": "12:00", "course": "Linear Algebra", "expected_occupancy": 54 }
+      ]
+    },
+    {
+      "room_id": "SEM_01",
+      "building_id": "BLD_C",
+      "room_type": "seminar_hall",
+      "capacity": 180,
+      "area_sqft": 2100.0,
+      "installed_power_kw": 18.0,
+      "equipment": { "num_ac": 6, "num_fans": 8, "num_lights": 24, "num_computers": 2, "num_projectors": 2 },
+      "class_scheduled": true,
+      "expected_occupancy": 135,
+      "indoor_temperature": 24.0,
+      "latest_normal_kwh": 7.2,
+      "latest_observed_kwh": 7.4,
+      "excess_kwh": 0.2,
+      "timetable_slots": [
+        { "start_time": "10:00", "end_time": "13:00", "course": "Guest Lecture: Clean Grids", "expected_occupancy": 135 }
+      ]
+    },
+    {
+      "room_id": "LAB_302",
+      "building_id": "BLD_C",
+      "room_type": "laboratory",
+      "capacity": 45,
+      "area_sqft": 820.0,
+      "installed_power_kw": 13.4,
+      "equipment": { "num_ac": 2, "num_fans": 4, "num_lights": 10, "num_computers": 36, "num_projectors": 1 },
+      "class_scheduled": true,
+      "expected_occupancy": 38,
+      "indoor_temperature": 24.4,
+      "latest_normal_kwh": 4.1,
+      "latest_observed_kwh": 5.9,
+      "excess_kwh": 1.8,
+      "timetable_slots": [
+        { "start_time": "09:00", "end_time": "12:00", "course": "Cloud Computing Lab", "expected_occupancy": 38 },
+        { "start_time": "14:00", "end_time": "16:30", "course": "Networks Lab", "expected_occupancy": 36 }
+      ]
+    },
+    {
+      "room_id": "SEM_02",
+      "building_id": "BLD_C",
+      "room_type": "seminar_hall",
+      "capacity": 120,
+      "area_sqft": 1500.0,
+      "installed_power_kw": 12.5,
+      "equipment": { "num_ac": 4, "num_fans": 6, "num_lights": 16, "num_computers": 2, "num_projectors": 1 },
+      "class_scheduled": false,
+      "expected_occupancy": 0,
+      "indoor_temperature": 26.8,
+      "latest_normal_kwh": 0.25,
+      "latest_observed_kwh": 0.25,
+      "excess_kwh": 0.0,
+      "timetable_slots": [
+        { "start_time": "14:30", "end_time": "16:30", "course": "Department Seminar", "expected_occupancy": 90 }
+      ]
+    }
+  ]
+}

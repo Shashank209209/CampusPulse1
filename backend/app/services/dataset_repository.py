@@ -63,6 +63,10 @@ _OPTIONAL_COLUMNS = SERVICE_COLUMNS | frozenset(
         "is_holiday",
         "is_weekend",
         "class_scheduled",
+        "minutes_to_next_class",
+        "is_unscheduled_usage",
+        "anomaly_type",
+        "excess_energy_kwh",
         "ac_power_watts",
         "fan_power_watts",
         "light_power_watts",
@@ -213,7 +217,17 @@ class CampusDatasetRepository:
                         value = row[index].strip()
                         return value or None
 
-                    timestamp = _parse_timestamp(raw("timestamp"), row_number)
+                    if not reject_duplicates:
+                        if filters.building_id is not None and raw("building_id") != filters.building_id:
+                            continue
+                        if filters.room_id is not None and raw("room_id") != filters.room_id:
+                            continue
+                        if filters.room_type is not None and (raw("room_type") or "").casefold() != filters.room_type.casefold():
+                            continue
+                        timestamp = _parse_timestamp(raw("timestamp"), row_number)
+                        if not _timestamp_in_range(timestamp, filters):
+                            continue
+
                     building_id = _required_id(raw("building_id"), "building_id", row_number)
                     room_id = _required_id(raw("room_id"), "room_id", row_number)
                     observed = _required_energy(raw("observed_energy_kwh"), "observed_energy_kwh", row_number)
@@ -222,6 +236,7 @@ class CampusDatasetRepository:
                     schema_version = _required_text(raw("source_schema_version"), "source_schema_version", row_number)
 
                     if reject_duplicates:
+                        timestamp = _parse_timestamp(raw("timestamp"), row_number)
                         key = (room_id, timestamp)
                         if key == previous_key:
                             raise DatasetRowError(
@@ -232,17 +247,14 @@ class CampusDatasetRepository:
                                 f"Row {row_number} is out of room/timestamp order; duplicate validation requires the documented sorted CSV format."
                             )
                         previous_key = key
-
-                    if filters.building_id is not None and building_id != filters.building_id:
-                        continue
-                    if filters.room_id is not None and room_id != filters.room_id:
-                        continue
-                    if filters.room_type is not None and (raw("room_type") or "").casefold() != filters.room_type.casefold():
-                        continue
-                    if filters.start_local is not None and timestamp < filters.start_local:
-                        continue
-                    if filters.end_local is not None and timestamp > filters.end_local:
-                        continue
+                        if filters.building_id is not None and building_id != filters.building_id:
+                            continue
+                        if filters.room_id is not None and room_id != filters.room_id:
+                            continue
+                        if filters.room_type is not None and (raw("room_type") or "").casefold() != filters.room_type.casefold():
+                            continue
+                        if not _timestamp_in_range(timestamp, filters):
+                            continue
 
                     capacity = _optional_int(raw("capacity"), "capacity", row_number)
                     if capacity is None:
@@ -355,3 +367,11 @@ def _optional_bool(value: str | None, column: str, row: int) -> bool | None:
     if normalized in {"0", "false", "no"}:
         return False
     raise DatasetRowError(f"Row {row} has invalid boolean in {column}: {value!r}.")
+
+
+def _timestamp_in_range(timestamp: datetime, filters: DatasetFilters) -> bool:
+    if filters.start_local is not None and timestamp < filters.start_local:
+        return False
+    if filters.end_local is not None and timestamp > filters.end_local:
+        return False
+    return True

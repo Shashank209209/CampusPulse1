@@ -1,0 +1,664 @@
+import { apiClient, requestWithAdapter } from "./client";
+import overviewMock from "../mocks/overview.json";
+import roomsMock from "../mocks/rooms.json";
+import forecastMock from "../mocks/forecast.json";
+import anomaliesMock from "../mocks/anomalies.json";
+import optimizationMock from "../mocks/optimization.json";
+
+const EQUIPMENT_COUNT_KEYS = {
+  air_conditioner: "num_ac",
+  ac: "num_ac",
+  fan: "num_fans",
+  fans: "num_fans",
+  light_fixture: "num_lights",
+  light: "num_lights",
+  lights: "num_lights",
+  computer: "num_computers",
+  computers: "num_computers",
+  projector: "num_projectors",
+  projectors: "num_projectors",
+};
+
+function normalizeRoomRecord(r) {
+  const counts = {
+    num_ac: null,
+    num_fans: null,
+    num_lights: null,
+    num_computers: null,
+    num_projectors: null,
+  };
+  let ratedKw = 0;
+  let hasRated = false;
+
+  const eqList = Array.isArray(r.equipment) ? r.equipment : [];
+  eqList.forEach((eq) => {
+    const key = EQUIPMENT_COUNT_KEYS[(eq.equipment_type || "").toLowerCase()];
+    const installed = eq.attributes?.installed_count;
+    if (key && installed !== undefined && installed !== null) {
+      counts[key] = (counts[key] ?? 0) + Number(installed);
+    }
+    if (typeof eq.rated_power_kw === "number") {
+      ratedKw += eq.rated_power_kw;
+      hasRated = true;
+    }
+  });
+
+  return {
+    room_id: r.room_id,
+    building_id: r.building_id || "Unknown",
+    room_type: r.room_type || "unknown",
+    capacity: r.capacity,
+    energy_consumption_kwh: r.energy_consumption_kwh,
+    installed_power_kw: hasRated ? Number(ratedKw.toFixed(2)) : null,
+    equipment_list: eqList,
+    equipment: counts,
+  };
+}
+
+function summarizeEvidence(evidenceList = []) {
+  let ifScore = null;
+  let groundTruth = null;
+  let observedKwh = null;
+  let expectedKwh = null;
+  const textItems = [];
+
+  evidenceList.forEach((item) => {
+    if (typeof item === "string") {
+      textItems.push(item);
+      return;
+    }
+    const desc = item.description || "";
+    const lower = desc.toLowerCase();
+    if (lower.includes("isolation forest") && typeof item.observed_value === "number") {
+      ifScore = Number(item.observed_value.toFixed(4));
+    } else if (lower.includes("ground-truth")) {
+      groundTruth = item.observed_value;
+    } else if (lower.includes("observed energy") && typeof item.observed_value === "number") {
+      observedKwh = Number(item.observed_value.toFixed(3));
+    } else if (lower.includes("normal-energy") && typeof item.expected_value === "number") {
+      expectedKwh = Number(item.expected_value.toFixed(3));
+    }
+    const valPart =
+      item.observed_value !== null && item.observed_value !== undefined
+        ? `${item.observed_value}${item.unit ? ` ${item.unit}` : ""}`
+        : item.expected_value !== null && item.expected_value !== undefined
+          ? `${item.expected_value}${item.unit ? ` ${item.unit}` : ""}`
+          : "";
+    textItems.push(valPart ? `${desc}: ${valPart}` : desc);
+  });
+
+  return { ifScore, groundTruth, observedKwh, expectedKwh, textItems };
+}
+
+function classifySeverity(excessKwh, ifScore) {
+  if ((excessKwh !== null && excessKwh >= 4.0) || (ifScore !== null && ifScore >= 0.08)) {
+    return "high";
+  }
+  if ((excessKwh !== null && excessKwh >= 1.5) || (ifScore !== null && ifScore >= 0.03)) {
+    return "medium";
+  }
+  return "low";
+}
+
+function adaptOverview(payload) {
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    is_simulated: payload.data_status === "simulated",
+    total_buildings: payload.total_buildings,
+    total_rooms: payload.total_rooms,
+    total_energy_consumption_kwh: payload.total_energy_consumption_kwh,
+    energy_cost: payload.energy_cost,
+    trend: (payload.energy_trends || []).map((pt) => ({
+      timestamp: pt.timestamp,
+      observed_kwh: pt.energy_kwh,
+      normal_kwh: null,
+    })),
+  };
+}
+
+function adaptRooms(payload) {
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    is_simulated: payload.data_status === "simulated",
+    rooms: (payload.rooms || []).map(normalizeRoomRecord),
+  };
+}
+
+function adaptWeather(payload) {
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    location: payload.location || "Bengaluru, IN",
+    timestamp: payload.timestamp,
+    outdoor_temperature_c: payload.outdoor_temperature_c,
+    humidity_percent: payload.humidity_percent,
+  };
+}
+
+function adaptForecast(payload, params = {}) {
+  const raw = payload.forecasts || [];
+  // When room_id is omitted, backend returns per-room rows across all 50 rooms.
+  // Aggregate across rooms per timestamp unless a specific room_id was requested.
+  let points;
+  if (params.room_id) {
+    points = raw.map((pt) => ({
+      timestamp: pt.forecast_timestamp,
+      predicted_kwh: Number(pt.predicted_energy_kwh.toFixed(3)),
+      lower_bound_kwh: pt.uncertainty_lower_kwh,
+      upper_bound_kwh: pt.uncertainty_upper_kwh,
+      outdoor_temperature: pt.outdoor_temperature_c ?? null,
+      room_id: pt.room_id,
+    }));
+  } else {
+    const allowedSet = params.roomIdsFilter ? new Set(params.roomIdsFilter) : null;
+    const byTime = new Map();
+    raw.forEach((pt) => {
+      if (allowedSet && !allowedSet.has(pt.room_id)) return;
+      const existing = byTime.get(pt.forecast_timestamp) || {
+        timestamp: pt.forecast_timestamp,
+        predicted_kwh: 0,
+        lower_bound_kwh: 0,
+        upper_bound_kwh: 0,
+        temp_sum: 0,
+        temp_count: 0,
+        hasBounds: true,
+        room_count: 0,
+      };
+      existing.predicted_kwh += pt.predicted_energy_kwh;
+      if (pt.uncertainty_lower_kwh !== null && pt.uncertainty_lower_kwh !== undefined &&
+          pt.uncertainty_upper_kwh !== null && pt.uncertainty_upper_kwh !== undefined) {
+        existing.lower_bound_kwh += pt.uncertainty_lower_kwh;
+        existing.upper_bound_kwh += pt.uncertainty_upper_kwh;
+      } else {
+        existing.hasBounds = false;
+      }
+      if (typeof pt.outdoor_temperature_c === "number" && Number.isFinite(pt.outdoor_temperature_c)) {
+        existing.temp_sum += pt.outdoor_temperature_c;
+        existing.temp_count += 1;
+      }
+      existing.room_count += 1;
+      byTime.set(pt.forecast_timestamp, existing);
+    });
+    points = Array.from(byTime.values())
+      .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
+      .map((item) => ({
+        timestamp: item.timestamp,
+        predicted_kwh: Number(item.predicted_kwh.toFixed(3)),
+        lower_bound_kwh: item.hasBounds ? Number(item.lower_bound_kwh.toFixed(3)) : null,
+        upper_bound_kwh: item.hasBounds ? Number(item.upper_bound_kwh.toFixed(3)) : null,
+        outdoor_temperature:
+          item.temp_count > 0 ? Number((item.temp_sum / item.temp_count).toFixed(1)) : null,
+        room_count: item.room_count,
+      }));
+  }
+
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    is_simulated: payload.data_status === "simulated",
+    room_id: payload.room_id,
+    total_raw_points: raw.length,
+    points,
+  };
+}
+
+function adaptAnomalies(payload) {
+  const incidents = (payload.anomalies || []).map((item) => {
+    const parsed = summarizeEvidence(item.evidence || []);
+    const computedDiff =
+      parsed.observedKwh !== null && parsed.expectedKwh !== null
+        ? Number(Math.max(0, parsed.observedKwh - parsed.expectedKwh).toFixed(3))
+        : null;
+    const avoidable =
+      item.estimated_avoidable_energy_kwh !== null &&
+      item.estimated_avoidable_energy_kwh !== undefined
+        ? item.estimated_avoidable_energy_kwh
+        : null;
+
+    return {
+      incident_id: item.incident_id,
+      room_id: item.room_id,
+      timestamp: item.timestamp,
+      anomaly_type: item.anomaly_type,
+      evidence: item.evidence || [],
+      evidence_text: parsed.textItems,
+      isolation_forest_score: parsed.ifScore,
+      ground_truth_label: parsed.groundTruth,
+      observed_kwh: parsed.observedKwh,
+      expected_kwh: parsed.expectedKwh,
+      estimated_avoidable_energy_kwh: avoidable,
+      modeled_excess_kwh: computedDiff,
+      severity: classifySeverity(avoidable ?? computedDiff, parsed.ifScore),
+    };
+  });
+
+  // Sort newest / highest severity first for clean triage
+  incidents.sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    is_simulated: payload.data_status === "simulated",
+    incidents,
+  };
+}
+
+function adaptExplanation(payload) {
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    explanation_id: payload.explanation_id,
+    related_incident_id: payload.related_incident_id,
+    related_prediction_id: payload.related_prediction_id,
+    explanation_text: payload.explanation_text,
+    important_features: (payload.important_features || []).map((f) => ({
+      feature: f.feature,
+      value: f.value,
+      contribution: f.contribution,
+    })),
+  };
+}
+
+function adaptOptimization(payload) {
+  const baseline = payload.baseline_energy_kwh;
+  const optimized = payload.optimized_energy_kwh;
+  const saved =
+    baseline !== null && baseline !== undefined && optimized !== null && optimized !== undefined
+      ? Number(Math.max(0, baseline - optimized).toFixed(4))
+      : null;
+  const pct =
+    saved !== null && baseline > 0 ? Number(((saved / baseline) * 100).toFixed(2)) : null;
+
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    optimization_status: payload.optimization_status,
+    baseline_energy_kwh: baseline,
+    optimized_energy_kwh: optimized,
+    energy_saved_kwh: saved,
+    savings_percentage: pct,
+    recommended_schedules: payload.recommended_schedules || [],
+  };
+}
+
+function adaptSimulation(payload) {
+  const baseline = payload.comparison?.baseline_energy_kwh ?? null;
+  const diff = payload.comparison?.energy_difference_kwh ?? null;
+  const diffPct = payload.comparison?.difference_percent ?? null;
+  const saved = diff !== null ? Number((-diff).toFixed(4)) : null;
+  const savedPct = diffPct !== null ? Number((-diffPct).toFixed(2)) : null;
+
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    scenario_id: payload.scenario_id,
+    input_assumptions: payload.input_assumptions || {},
+    simulated_energy_kwh: payload.simulated_energy_kwh,
+    baseline_energy_kwh: baseline,
+    energy_difference_kwh: diff,
+    energy_saved_kwh: saved,
+    savings_percentage: savedPct,
+  };
+}
+
+function adaptSavings(payload) {
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    energy_saved_kwh: payload.energy_saved_kwh,
+    money_saved: payload.money_saved,
+    co2_avoided_kg: payload.co2_avoided_kg,
+    savings_percentage: payload.savings_percentage,
+  };
+}
+
+function adaptRecommendations(payload) {
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    recommendations: payload.recommendations || [],
+  };
+}
+
+function adaptModelMetrics(payload) {
+  return {
+    data_status: payload.data_status,
+    message: payload.message,
+    model_name: payload.model_name || "LightGBM",
+    mae: payload.mae,
+    rmse: payload.rmse,
+    wape: payload.wape,
+    r2: payload.r2,
+    anomaly_detection_metrics: payload.anomaly_detection_metrics || null,
+    baseline_metrics: payload.baseline_metrics || null,
+    prediction_interval_level: payload.prediction_interval_level ?? null,
+    prediction_interval_halfwidth_kwh: payload.prediction_interval_halfwidth_kwh ?? null,
+  };
+}
+
+// ---------------- Offline Fallback Builders ----------------
+function fallbackOverview() {
+  return {
+    data_status: "placeholder",
+    message: "Offline Day 2 mock overview.",
+    is_simulated: true,
+    total_buildings: overviewMock.buildings.length,
+    total_rooms: 50,
+    total_energy_consumption_kwh: overviewMock.kpis.total_observed_kwh,
+    energy_cost: overviewMock.kpis.potential_savings_inr,
+    trend: overviewMock.trend,
+  };
+}
+
+function fallbackRooms(params = {}) {
+  let rooms = roomsMock.rooms.map((r) => ({
+    ...r,
+    energy_consumption_kwh: r.latest_observed_kwh,
+    equipment_list: Object.entries(r.equipment || {}).map(([k, v]) => ({
+      equipment_type: k.replace("num_", ""),
+      attributes: { installed_count: v },
+    })),
+  }));
+  if (params.building && params.building !== "ALL") {
+    rooms = rooms.filter((r) => r.building_id === params.building);
+  }
+  if (params.room_id) {
+    rooms = rooms.filter((r) => r.room_id === params.room_id);
+  }
+  return {
+    data_status: "placeholder",
+    message: "Offline Day 2 mock rooms.",
+    is_simulated: true,
+    rooms,
+  };
+}
+
+function fallbackWeather() {
+  return {
+    data_status: "placeholder",
+    message: "Offline mock weather.",
+    location: "Bengaluru, IN",
+    timestamp: "2026-09-01T12:00:00+05:30",
+    outdoor_temperature_c: 29.6,
+    humidity_percent: 61.0,
+  };
+}
+
+function fallbackForecast() {
+  return {
+    data_status: "placeholder",
+    message: "Offline Day 2 mock forecast.",
+    is_simulated: true,
+    room_id: null,
+    total_raw_points: forecastMock.points.length,
+    points: forecastMock.points,
+  };
+}
+
+function fallbackAnomalies(params = {}) {
+  let incidents = anomaliesMock.incidents.map((inc) => ({
+    incident_id: inc.id,
+    room_id: inc.room_id,
+    timestamp: inc.start_timestamp,
+    anomaly_type: inc.anomaly_type,
+    evidence: inc.evidence.map((e) => ({ description: e })),
+    evidence_text: inc.evidence,
+    isolation_forest_score: Math.abs(inc.isolation_forest_score),
+    ground_truth_label: "anomaly",
+    observed_kwh: inc.observed_kwh,
+    expected_kwh: inc.expected_kwh,
+    estimated_avoidable_energy_kwh: inc.estimated_avoidable_kwh,
+    modeled_excess_kwh: inc.estimated_avoidable_kwh,
+    severity: inc.severity,
+  }));
+  if (params.room_id) {
+    incidents = incidents.filter((i) => i.room_id === params.room_id);
+  }
+  return {
+    data_status: "placeholder",
+    message: "Offline Day 2 mock anomalies.",
+    is_simulated: true,
+    incidents,
+  };
+}
+
+function fallbackExplanation(id) {
+  return {
+    data_status: "placeholder",
+    message: "SHAP explains this model output; feature contributions are not proof of cause.",
+    explanation_id: id,
+    related_incident_id: id,
+    related_prediction_id: id,
+    explanation_text: "Offline mock SHAP explanation for LightGBM normal-energy forecast.",
+    important_features: [
+      { feature: "class_scheduled", value: 0, contribution: -0.68 },
+      { feature: "expected_occupancy", value: 0, contribution: -0.41 },
+      { feature: "outdoor_temperature_c", value: 29.4, contribution: 0.22 },
+      { feature: "num_ac", value: 2, contribution: 0.16 },
+    ],
+  };
+}
+
+function fallbackOptimization(payload = {}) {
+  const roomId = payload.room_ids?.[0] || optimizationMock.room_id;
+  return {
+    data_status: "placeholder",
+    message: "Offline Day 2 mock optimization.",
+    optimization_status: "completed",
+    baseline_energy_kwh: optimizationMock.baseline_kwh,
+    optimized_energy_kwh: optimizationMock.optimized_kwh,
+    energy_saved_kwh: optimizationMock.energy_saved_kwh,
+    savings_percentage: optimizationMock.savings_pct,
+    recommended_schedules: [
+      {
+        equipment_id: "air_conditioner",
+        room_id: roomId,
+        start_time: "08:30:00",
+        end_time: "12:00:00",
+        weekdays: [1, 2, 3, 4, 5],
+      },
+      {
+        equipment_id: "fan",
+        room_id: roomId,
+        start_time: "09:00:00",
+        end_time: "12:00:00",
+        weekdays: [1, 2, 3, 4, 5],
+      },
+      {
+        equipment_id: "light_fixture",
+        room_id: roomId,
+        start_time: "09:00:00",
+        end_time: "12:00:00",
+        weekdays: [1, 2, 3, 4, 5],
+      },
+    ],
+  };
+}
+
+function fallbackSimulation(payload = {}) {
+  const p = payload.parameters || {};
+  const occ = Number(p.occupancy_multiplier ?? 1.0);
+  const temp = Number(p.outdoor_temp_offset_c ?? 0.0);
+  const acMode = p.ac_scheduling || "baseline";
+  const eqMode = p.equipment_scheduling || "baseline";
+  const baseline = Number((320 * (0.7 + 0.3 * occ) * (1 + temp * 0.025)).toFixed(2));
+  let factor = 1.0;
+  if (acMode === "off_when_unoccupied") factor -= 0.12;
+  if (acMode === "class_only") factor -= 0.16;
+  if (eqMode === "occupied_only") factor -= 0.08;
+  const simulated = Number((baseline * factor).toFixed(2));
+  const diff = Number((simulated - baseline).toFixed(2));
+  return {
+    data_status: "placeholder",
+    message: "Offline mock simulation.",
+    scenario_id: "scenario-mock",
+    input_assumptions: p,
+    simulated_energy_kwh: simulated,
+    baseline_energy_kwh: baseline,
+    energy_difference_kwh: diff,
+    energy_saved_kwh: Number((-diff).toFixed(2)),
+    savings_percentage: Number(((-diff / baseline) * 100).toFixed(2)),
+  };
+}
+
+function fallbackSavings() {
+  return {
+    data_status: "placeholder",
+    message: "Offline mock savings.",
+    energy_saved_kwh: overviewMock.kpis.excess_kwh,
+    money_saved: overviewMock.kpis.potential_savings_inr,
+    co2_avoided_kg: overviewMock.kpis.avoidable_co2_kg,
+    savings_percentage: 12.16,
+  };
+}
+
+function fallbackRecommendations() {
+  return {
+    data_status: "placeholder",
+    message: "Offline mock recommendations.",
+    recommendations: [
+      {
+        recommendation_id: "rec-mock-1",
+        room_id: "R001",
+        recommendation_text: "Review modeled schedule to cut idle post-class HVAC runtime.",
+        reason: "Offline mock fallback.",
+        estimated_impact: {
+          energy_saved_kwh: 7.5,
+          money_saved: null,
+          co2_avoided_kg: null,
+          savings_percentage: 45.45,
+        },
+      },
+    ],
+  };
+}
+
+function fallbackMetrics() {
+  return {
+    data_status: "placeholder",
+    message: "Offline mock model metrics.",
+    model_name: "LightGBM (Mock)",
+    mae: 0.24,
+    rmse: 0.41,
+    wape: 6.8,
+    r2: 0.94,
+    anomaly_detection_metrics: {
+      precision: 0.89,
+      recall: 0.84,
+      f1_score: 0.86,
+      false_positive_rate: 0.03,
+    },
+  };
+}
+
+// ---------------- Exported Endpoint Functions ----------------
+export const checkBackendHealth = async () => {
+  const res = await apiClient.get("/health", { timeout: 4000 });
+  return res.data;
+};
+
+export const getCampusOverview = (options = {}) =>
+  requestWithAdapter(
+    () => apiClient.get("/api/campus/overview"),
+    adaptOverview,
+    fallbackOverview,
+    options
+  );
+
+export const getRooms = (params = {}, options = {}) => {
+  const query = {};
+  if (params.room_id) query.room_id = params.room_id;
+  if (params.building && params.building !== "ALL") query.building = params.building;
+  return requestWithAdapter(
+    () => apiClient.get("/api/rooms", { params: query }),
+    adaptRooms,
+    () => fallbackRooms(query),
+    options
+  );
+};
+
+export const getWeather = (params = {}, options = {}) =>
+  requestWithAdapter(
+    () => apiClient.get("/api/weather", { params }),
+    adaptWeather,
+    fallbackWeather,
+    options
+  );
+
+export const getForecast = (params = {}, options = {}) => {
+  const query = { horizon_hours: params.horizon_hours || 24 };
+  if (params.room_id) query.room_id = params.room_id;
+  return requestWithAdapter(
+    () => apiClient.get("/api/forecast", { params: query }),
+    (payload) => adaptForecast(payload, params),
+    fallbackForecast,
+    options
+  );
+};
+
+export const getAnomalies = (params = {}, options = {}) => {
+  const query = {};
+  if (params.room_id) query.room_id = params.room_id;
+  return requestWithAdapter(
+    () => apiClient.get("/api/anomalies", { params: query }),
+    adaptAnomalies,
+    () => fallbackAnomalies(query),
+    options
+  );
+};
+
+export const getExplanation = (id, options = {}) =>
+  requestWithAdapter(
+    () => apiClient.get(`/api/explanations/${encodeURIComponent(id)}`),
+    adaptExplanation,
+    () => fallbackExplanation(id),
+    options
+  );
+
+export const postOptimize = (payload = {}, options = {}) =>
+  requestWithAdapter(
+    () => apiClient.post("/api/optimize", payload),
+    adaptOptimization,
+    () => fallbackOptimization(payload),
+    options
+  );
+
+export const postSimulate = (payload = {}, options = {}) =>
+  requestWithAdapter(
+    () => apiClient.post("/api/simulate", payload),
+    adaptSimulation,
+    () => fallbackSimulation(payload),
+    options
+  );
+
+export const getSavings = (params = {}, options = {}) => {
+  const query = {};
+  if (params.period) query.period = params.period;
+  return requestWithAdapter(
+    () => apiClient.get("/api/savings", { params: query }),
+    adaptSavings,
+    fallbackSavings,
+    options
+  );
+};
+
+export const getRecommendations = (params = {}, options = {}) => {
+  const query = {};
+  if (params.room_id) query.room_id = params.room_id;
+  return requestWithAdapter(
+    () => apiClient.get("/api/recommendations", { params: query }),
+    adaptRecommendations,
+    fallbackRecommendations,
+    options
+  );
+};
+
+export const getModelMetrics = (options = {}) =>
+  requestWithAdapter(
+    () => apiClient.get("/api/model/metrics"),
+    adaptModelMetrics,
+    fallbackMetrics,
+    options
+  );
