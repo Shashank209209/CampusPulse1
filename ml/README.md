@@ -24,7 +24,7 @@ The second synthetic evaluation uses a locked seed and writes only the evaluatio
 For inference-only installation, use the tested Python 3.14.3 environment and
 `requirements-tested.txt` with saved artifacts; do not retrain at backend startup.
 
-## Challenger retraining (December 11)
+## Challenger retraining 
 Run from the repository root: `ml\.venv\Scripts\python.exe -B -m ml.retrain_challenger`.
 This trains both estimators against a new synthetic augmentation protocol and stores experimental binaries in ignored `ml/cache/retraining_challenger/`. The report `ml/reports/retraining_comparison.json` records historical and new locked synthetic evaluations. The candidate improved forecast MAE and synthetic F1, but reduced historical F1 and unusual-consumption recall. The original deployed bundle remains unchanged.
 
