@@ -10,7 +10,7 @@ from collections import OrderedDict, defaultdict
 from dataclasses import replace
 from datetime import date, datetime, time, timedelta
 from threading import Lock
-from typing import Awaitable, Callable, Sequence
+from typing import Any, Awaitable, Callable, Sequence
 
 from app.core.errors import CampusPulseError, RecordNotFound
 from app.schemas.common import (
@@ -83,12 +83,14 @@ class CampusEnergyPlanningService:
         tariff_per_kwh: float | None,
         emission_factor_kg_per_kwh: float | None,
         max_runtime_seconds: float = 5.0,
+        advisor: Any = None,
     ):
         self._day_provider = day_provider
         self._snapshot_provider = snapshot_provider
         self.tariff_per_kwh = tariff_per_kwh
         self.emission_factor_kg_per_kwh = emission_factor_kg_per_kwh
         self.max_runtime_seconds = max_runtime_seconds
+        self._advisor = advisor
         self._last_scenario_savings: SavingsResponse | None = None
         self._optimization_cache: OrderedDict[str, OptimizationResponse] = OrderedDict()
         self._optimization_cache_lock = Lock()
@@ -437,6 +439,7 @@ class CampusEnergyPlanningService:
             records, _, _ = await self._get_day(0, None)
             selected_rooms = sorted({record.room_id for record in records})[:3]
 
+        used_llm_any = False
         recommendations: list[Recommendation] = []
         for room in selected_rooms:
             forecast = await forecast_provider(room)
@@ -471,6 +474,34 @@ class CampusEnergyPlanningService:
             recommendation_text = "Review the modeled equipment schedule with facilities staff; no device control is performed."
             if saved is not None:
                 recommendation_text = f"Review the modeled schedule, which estimates up to {saved:.3f} kWh lower energy for the selected day under the stated simulator assumptions."
+
+            used_llm_for_item = False
+            if self._advisor is not None:
+                facts = {
+                    "room_id": room,
+                    "data_status": "simulated",
+                    "optimization_status": result.optimization_status,
+                    "baseline_energy_kwh": result.baseline_energy_kwh,
+                    "optimized_energy_kwh": result.optimized_energy_kwh,
+                    "estimated_savings": {
+                        "energy_saved_kwh": impact.energy_saved_kwh if impact else saved,
+                        "money_saved_inr": impact.money_saved if impact else None,
+                        "co2_avoided_kg": impact.co2_avoided_kg if impact else None,
+                        "savings_percentage": impact.savings_percentage if impact else None,
+                    },
+                    "forecast_horizon_24h_kwh": round(forecast_kwh, 3) if forecast_kwh is not None else None,
+                    "latest_anomaly_flag": {
+                        "timestamp": related.timestamp.isoformat(),
+                        "anomaly_type": related.anomaly_type,
+                        "estimated_avoidable_energy_kwh": related.estimated_avoidable_energy_kwh,
+                    } if related else None,
+                    "physical_control": False,
+                }
+                llm_output = await self._advisor.advise(facts)
+                if llm_output is not None:
+                    recommendation_text, reason = llm_output
+                    used_llm_for_item = True
+
             recommendations.append(Recommendation(
                 recommendation_id=f"rec-{digest}",
                 room_id=room,
@@ -478,9 +509,16 @@ class CampusEnergyPlanningService:
                 reason=reason,
                 estimated_impact=impact,
             ))
+            used_llm_any = used_llm_any or used_llm_for_item
+
+        response_message = (
+            "Recommendations combine simulated dataset records, anomaly detections, forecasts and CP-SAT schedules, phrased via DeepSeek advisory AI using computed metrics only; no device control is performed."
+            if used_llm_any
+            else "Recommendations combine simulated dataset records, anomaly detections, forecasts and equipment schedule estimates; they are advisory and make no causal claim."
+        )
         return RecommendationsResponse(
             data_status="simulated",
-            message="Recommendations combine simulated dataset records, anomaly detections, forecasts and equipment schedule estimates; they are advisory and make no causal claim.",
+            message=response_message,
             recommendations=recommendations,
         )
 

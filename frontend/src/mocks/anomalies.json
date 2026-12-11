@@ -1,0 +1,121 @@
+{
+  "is_simulated": true,
+  "incidents": [
+    {
+      "id": "INC-20260901-LAB201-1200",
+      "room_id": "LAB_201",
+      "building_id": "BLD_A",
+      "room_type": "laboratory",
+      "start_timestamp": "2026-09-01T12:00:00+05:30",
+      "end_timestamp": "2026-09-01T14:30:00+05:30",
+      "anomaly_type": "ac_left_on",
+      "severity": "high",
+      "expected_kwh": 0.9,
+      "observed_kwh": 8.4,
+      "estimated_avoidable_kwh": 7.5,
+      "estimated_cost_inr": 60.0,
+      "isolation_forest_score": -0.21,
+      "evidence": [
+        "No class scheduled between 12:00 and 14:30 (next session at 15:00)",
+        "Observed draw exceeded LightGBM normal prediction by +7.5 kWh across 2.5 h",
+        "Isolation Forest flagged abnormal empty-room load profile (-0.21)"
+      ]
+    },
+    {
+      "id": "INC-20260901-LAB105-2100",
+      "room_id": "LAB_105",
+      "building_id": "BLD_B",
+      "room_type": "laboratory",
+      "start_timestamp": "2026-09-01T21:00:00+05:30",
+      "end_timestamp": "2026-09-02T05:30:00+05:30",
+      "anomaly_type": "overnight_computers",
+      "severity": "high",
+      "expected_kwh": 1.2,
+      "observed_kwh": 14.8,
+      "estimated_avoidable_kwh": 13.6,
+      "estimated_cost_inr": 108.8,
+      "isolation_forest_score": -0.27,
+      "evidence": [
+        "Campus closed overnight (21:00–05:30); expected occupancy is 0",
+        "Sustained +1.6 kW residual draw above standby baseline",
+        "Isolation Forest score (-0.27) strongly outside normal overnight distribution"
+      ]
+    },
+    {
+      "id": "INC-20260830-SEM01-1000",
+      "room_id": "SEM_01",
+      "building_id": "BLD_C",
+      "room_type": "seminar_hall",
+      "start_timestamp": "2026-08-30T10:00:00+05:30",
+      "end_timestamp": "2026-08-30T15:00:00+05:30",
+      "anomaly_type": "weekend_waste",
+      "severity": "high",
+      "expected_kwh": 0.8,
+      "observed_kwh": 18.2,
+      "estimated_avoidable_kwh": 17.4,
+      "estimated_cost_inr": 139.2,
+      "isolation_forest_score": -0.24,
+      "evidence": [
+        "Sunday weekend setback active; no seminar hall booking logged",
+        "Observed meter consumption 22x above predicted weekend standby"
+      ]
+    },
+    {
+      "id": "INC-20260901-CR102-1630",
+      "room_id": "CR_102",
+      "building_id": "BLD_A",
+      "room_type": "classroom",
+      "start_timestamp": "2026-09-01T16:30:00+05:30",
+      "end_timestamp": "2026-09-01T18:30:00+05:30",
+      "anomaly_type": "ac_left_on",
+      "severity": "medium",
+      "expected_kwh": 0.4,
+      "observed_kwh": 4.9,
+      "estimated_avoidable_kwh": 4.5,
+      "estimated_cost_inr": 36.0,
+      "isolation_forest_score": -0.14,
+      "evidence": [
+        "Last lecture ended at 16:00; room unoccupied",
+        "Positive residual +4.5 kWh above LightGBM forecast"
+      ]
+    },
+    {
+      "id": "INC-20260901-LAB302-1500",
+      "room_id": "LAB_302",
+      "building_id": "BLD_C",
+      "room_type": "laboratory",
+      "start_timestamp": "2026-09-01T15:00:00+05:30",
+      "end_timestamp": "2026-09-01T16:30:00+05:30",
+      "anomaly_type": "unexplained_spike",
+      "severity": "medium",
+      "expected_kwh": 3.1,
+      "observed_kwh": 6.7,
+      "estimated_avoidable_kwh": 3.6,
+      "estimated_cost_inr": 28.8,
+      "isolation_forest_score": -0.16,
+      "evidence": [
+        "Class was scheduled (36 occupancy), but draw jumped +116% above weather-adjusted prediction",
+        "Isolation Forest flagged residual/occupancy mismatch (-0.16)"
+      ]
+    },
+    {
+      "id": "INC-20260901-CR204-1300",
+      "room_id": "CR_204",
+      "building_id": "BLD_B",
+      "room_type": "classroom",
+      "start_timestamp": "2026-09-01T13:00:00+05:30",
+      "end_timestamp": "2026-09-01T15:00:00+05:30",
+      "anomaly_type": "idle_projector_ac",
+      "severity": "low",
+      "expected_kwh": 0.25,
+      "observed_kwh": 2.15,
+      "estimated_avoidable_kwh": 1.9,
+      "estimated_cost_inr": 15.2,
+      "isolation_forest_score": -0.09,
+      "evidence": [
+        "Empty afternoon gap; persistent ~0.95 kW idle load",
+        "Moderate residual above standby forecast"
+      ]
+    }
+  ]
+}

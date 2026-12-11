@@ -32,6 +32,7 @@ data/*.csv
 data/models/*.joblib
 data/models/*.pkl
 data/weather_cache/*.json
+backend/data/weather_cache/*.json
 
 # OS / Editor files
 .DS_Store

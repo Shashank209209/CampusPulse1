@@ -80,6 +80,7 @@ class ForecastPoint(APIModel):
     uncertainty_lower_kwh: NonNegativeFloat | None = None
     uncertainty_upper_kwh: NonNegativeFloat | None = None
     uncertainty_level: float | None = Field(default=None, gt=0, lt=1, allow_inf_nan=False)
+    outdoor_temperature_c: float | None = Field(default=None, allow_inf_nan=False)
 
     @model_validator(mode="after")
     def ordered_uncertainty_bounds(self) -> "ForecastPoint":
@@ -206,6 +207,9 @@ class ModelMetricsResponse(ServiceResponse):
     wape: NonNegativeFloat | None = None
     r2: float | None = Field(default=None, allow_inf_nan=False)
     anomaly_detection_metrics: AnomalyDetectionMetrics | None = None
+    baseline_metrics: dict[str, dict[str, float]] | None = None
+    prediction_interval_level: float | None = Field(default=None, gt=0, lt=1, allow_inf_nan=False)
+    prediction_interval_halfwidth_kwh: NonNegativeFloat | None = None
 
 
 class RoomsQuery(APIModel):

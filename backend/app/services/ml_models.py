@@ -83,6 +83,18 @@ TRAINING_COLUMNS = SERVICE_COLUMNS | frozenset(
         "is_weekend",
     }
 )
+ANOMALY_SCAN_COLUMNS = TRAINING_COLUMNS | frozenset(
+    {
+        "actual_occupancy",
+        "occupancy",
+        "minutes_to_next_class",
+        "ac_runtime_minutes",
+        "fan_runtime_minutes",
+        "light_runtime_minutes",
+        "computer_runtime_minutes",
+        "projector_runtime_minutes",
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,6 +112,7 @@ class TrainingRows:
     anomaly_labels: Any
     timestamps: Any
     periods: Any
+    records: list[CampusDatasetRecord]
     category_maps: dict[str, dict[str, int]]
     period_labels: dict[int, tuple[str, str, str | None]]
     room_profiles: dict[str, dict[str, Any]]
@@ -188,14 +201,16 @@ def encode_feature_values(values: dict[str, Any], category_maps: dict[str, dict[
     return encoded
 
 
-def anomaly_values_for_record(record: CampusDatasetRecord) -> list[float]:
+def anomaly_values_for_record(
+    record: CampusDatasetRecord, predicted_energy_kwh: float | None = None
+) -> list[float]:
     features = feature_values_for_record(record)
     observed = record.observed_energy_kwh
-    normal = record.normal_energy_kwh
+    expected_base = record.normal_energy_kwh if predicted_energy_kwh is None else max(0.0, float(predicted_energy_kwh))
     return [
         observed,
-        normal,
-        observed - normal,
+        expected_base,
+        observed - expected_base,
         _finite_or_nan(features["expected_occupancy"]),
         _finite_or_nan(features["capacity"]),
         _finite_or_nan(features["installed_power_kw"]),
@@ -206,6 +221,93 @@ def anomaly_values_for_record(record: CampusDatasetRecord) -> list[float]:
         _finite_or_nan(features["outdoor_temperature_c"]),
         _finite_or_nan(features["relative_humidity_percent"]),
     ]
+
+
+def classify_hybrid_records(
+    records: Sequence[CampusDatasetRecord],
+    predicted_normal: Sequence[float],
+    isolation_scores: Sequence[float],
+    thresholds: dict[str, float] | None = None,
+) -> tuple[list[bool], list[str]]:
+    """Combine LightGBM residual, normal-only Isolation Forest, and schedule/runtime rules."""
+    import numpy as np
+
+    count = len(records)
+    if not count:
+        return [], []
+    if not thresholds:
+        fallback_thr = 0.60
+        flags = [float(score) > fallback_thr for score in isolation_scores]
+        return flags, ["isolation_forest_prediction" if flag else "normal" for flag in flags]
+
+    obs = np.asarray([record.observed_energy_kwh for record in records], dtype=float)
+    pred = np.maximum(0.0, np.asarray(predicted_normal, dtype=float))
+    res = obs - pred
+    scores = np.asarray(isolation_scores, dtype=float)
+
+    exp_occ = np.asarray(
+        [0.0 if record.expected_occupancy is None else float(record.expected_occupancy) for record in records],
+        dtype=float,
+    )
+    occ = np.asarray(
+        [0.0 if record.occupancy is None else float(record.occupancy) for record in records],
+        dtype=float,
+    )
+    inst_kw = np.asarray(
+        [0.0 if record.installed_power_kw is None else float(record.installed_power_kw) for record in records],
+        dtype=float,
+    )
+    sched = np.asarray([_extra_flag(record.extras, "class_scheduled") for record in records], dtype=float)
+    sched = np.where(np.isfinite(sched), sched, 0.0)
+    mnext = np.asarray([_extra_number(record.extras, "minutes_to_next_class") for record in records], dtype=float)
+    lt_rt = np.asarray([_extra_number(record.extras, "light_runtime_minutes") for record in records], dtype=float)
+    fn_rt = np.asarray([_extra_number(record.extras, "fan_runtime_minutes") for record in records], dtype=float)
+    pr_rt = np.asarray([_extra_number(record.extras, "projector_runtime_minutes") for record in records], dtype=float)
+    lt_rt = np.where(np.isfinite(lt_rt), lt_rt, 0.0)
+    fn_rt = np.where(np.isfinite(fn_rt), fn_rt, 0.0)
+    pr_rt = np.where(np.isfinite(pr_rt), pr_rt, 0.0)
+
+    res_thr = float(thresholds.get("residual_kwh", 0.8))
+    if_thr = float(thresholds.get("isolation_score", 0.58))
+    empty_res_thr = float(thresholds.get("empty_residual_kwh", res_thr))
+    rel_thr = float(thresholds.get("occupied_relative_residual", 0.7))
+    rel_min_kwh = float(thresholds.get("occupied_relative_min_kwh", 0.05))
+    util_min = float(thresholds.get("occupied_utilization_min", 0.93))
+    util_res_min = float(thresholds.get("occupied_utilization_residual_min", 0.005))
+    rt_min = float(thresholds.get("device_runtime_minutes", 15.0))
+
+    # Legitimate unscheduled usage: occupants actually present when no class was expected or scheduled.
+    legit = (occ > 0) & (exp_occ == 0) & (sched == 0)
+    empty = (occ == 0) & (exp_occ == 0) & (sched == 0) & (~legit)
+    not_precool = np.where(np.isfinite(mnext), mnext > 30.0, True)
+
+    non_ac_dev = empty & not_precool & ((lt_rt > rt_min) | (fn_rt > rt_min) | (pr_rt > rt_min))
+    empty_waste = empty & not_precool & (res > empty_res_thr)
+
+    occupied = ((occ > 0) | (exp_occ > 0)) & (sched == 1)
+    rel = res / np.maximum(pred, 0.1)
+    occ_spike = occupied & (res > rel_min_kwh) & (rel > rel_thr)
+    half_hour_cap = np.where(inst_kw > 0, inst_kw * 0.5, 1.0)
+    utilization = np.where(inst_kw > 0, obs / half_hour_cap, 0.0)
+    occ_util = occupied & (inst_kw > 0) & (utilization >= util_min) & (res > util_res_min)
+
+    ml_combo = (res > res_thr) & (scores > if_thr)
+    detected = (ml_combo | non_ac_dev | empty_waste | occ_spike | occ_util) & (~legit)
+
+    flags: list[bool] = []
+    types: list[str] = []
+    for idx in range(count):
+        is_det = bool(detected[idx])
+        flags.append(is_det)
+        if not is_det:
+            types.append("normal")
+        elif non_ac_dev[idx] or empty_waste[idx]:
+            types.append("empty_room_equipment_waste")
+        elif occ_spike[idx] or occ_util[idx]:
+            types.append("occupied_excess_load")
+        else:
+            types.append("ml_residual_and_isolation_forest")
+    return flags, types
 
 
 def chronological_split_records(records: Sequence[CampusDatasetRecord]) -> ChronologicalSplit:
@@ -238,9 +340,11 @@ def load_training_rows(repository: CampusDatasetRepository, *, initial_capacity:
     period_labels: dict[int, tuple[str, str, str | None]] = {}
     room_profiles: dict[str, dict[str, Any]] = {}
     room_profile_timestamps: dict[str, datetime] = {}
+    records: list[CampusDatasetRecord] = []
     count = 0
 
-    for record in repository.iter_records(columns=TRAINING_COLUMNS):
+    for record in repository.iter_records(columns=ANOMALY_SCAN_COLUMNS):
+        records.append(record)
         if count == capacity:
             capacity *= 2
             matrix = _grow(matrix, capacity)
@@ -288,6 +392,7 @@ def load_training_rows(repository: CampusDatasetRepository, *, initial_capacity:
         anomaly_labels=labels[:count],
         timestamps=timestamps[:count],
         periods=periods[:count],
+        records=records,
         category_maps=category_maps,
         period_labels=period_labels,
         room_profiles=room_profiles,
@@ -390,23 +495,97 @@ def train_and_save(
         valid_names=["validation"],
         callbacks=[lgb.early_stopping(25, verbose=False), lgb.log_evaluation(0)],
     )
-    predictions = booster.predict(rows.features[split.test], num_threads=n_jobs)
+    valid_predictions = np.maximum(0.0, booster.predict(rows.features[split.validation], num_threads=n_jobs))
+    predictions = np.maximum(0.0, booster.predict(rows.features[split.test], num_threads=n_jobs))
     forecast_scores = regression_metrics(rows.targets[split.test], predictions)
+    room_q90 = float(np.quantile(np.abs(rows.targets[split.validation] - valid_predictions), 0.90))
 
+    train_mean = float(np.mean(rows.targets[split.train]))
+    mean_baseline = regression_metrics(rows.targets[split.test], np.full(len(split.test), train_mean))
+    prev_week_preds = np.empty(len(rows.targets), dtype=float)
+    for idx, rec in enumerate(rows.records):
+        if (
+            idx >= 336
+            and rows.records[idx - 336].room_id == rec.room_id
+            and (rec.timestamp - rows.records[idx - 336].timestamp).total_seconds() == 7 * 86400
+        ):
+            prev_week_preds[idx] = float(rows.targets[idx - 336])
+        else:
+            prev_week_preds[idx] = train_mean
+    prev_week_baseline = regression_metrics(rows.targets[split.test], prev_week_preds[split.test])
+    forecast_baselines = {
+        "previous_week": prev_week_baseline,
+        "training_mean": mean_baseline,
+    }
+
+    # Build LightGBM-residual monitoring features so normal-only Isolation Forest uses predictions, not target labels.
+    train_preds = np.maximum(0.0, booster.predict(rows.features[split.train], num_threads=n_jobs))
+    all_preds = np.zeros(len(rows.targets), dtype=float)
+    all_preds[split.train] = train_preds
+    all_preds[split.validation] = valid_predictions
+    all_preds[split.test] = predictions
+    mon_features = np.asarray(
+        [anomaly_values_for_record(record, all_preds[idx]) for idx, record in enumerate(rows.records)],
+        dtype=np.float32,
+    )
+
+    normal_train_mask = rows.anomaly_labels[split.train] == 0
+    fit_indices = split.train[normal_train_mask] if normal_train_mask.any() else split.train
     anomaly_model = make_pipeline(
         SimpleImputer(strategy="median"),
         StandardScaler(),
         IsolationForest(
-            n_estimators=n_estimators,
-            max_samples=min(256, len(split.train)),
+            n_estimators=max(n_estimators, 100),
+            max_samples=min(512, len(fit_indices)),
             contamination="auto",
             random_state=42,
-            n_jobs=n_jobs,
+            n_jobs=1,
         ),
     )
-    anomaly_model.fit(rows.anomaly_features[split.train])
-    test_scores = -anomaly_model.score_samples(rows.anomaly_features[split.test])
-    test_predictions = anomaly_model.predict(rows.anomaly_features[split.test]) == -1
+    anomaly_model.fit(mon_features[fit_indices])
+    val_scores = -anomaly_model.score_samples(mon_features[split.validation])
+    test_scores = -anomaly_model.score_samples(mon_features[split.test])
+
+    va_obs = np.asarray([rows.records[idx].observed_energy_kwh for idx in split.validation], dtype=float)
+    va_res = va_obs - valid_predictions
+    va_norm_mask = rows.anomaly_labels[split.validation] == 0
+    if not va_norm_mask.any():
+        va_norm_mask = np.ones(len(split.validation), dtype=bool)
+    large_val = int(va_norm_mask.sum()) >= 500
+    res_thr = max(0.05 if not large_val else 0.35, float(np.quantile(va_res[va_norm_mask], 0.995 if large_val else 0.90)))
+    if_thr = float(np.quantile(val_scores[va_norm_mask], 0.92 if large_val else 0.80))
+
+    va_recs = [rows.records[idx] for idx in split.validation]
+    va_exp_occ = np.asarray([0.0 if r.expected_occupancy is None else float(r.expected_occupancy) for r in va_recs])
+    va_occ = np.asarray([0.0 if r.occupancy is None else float(r.occupancy) for r in va_recs])
+    va_sched = np.asarray([_extra_flag(r.extras, "class_scheduled") for r in va_recs])
+    va_sched = np.where(np.isfinite(va_sched), va_sched, 0.0)
+    va_empty_norm = va_norm_mask & (va_occ == 0) & (va_exp_occ == 0) & (va_sched == 0)
+    empty_res_thr = (
+        max(0.75, float(np.quantile(va_res[va_empty_norm], 0.995)))
+        if large_val and va_empty_norm.any()
+        else max(0.15, res_thr)
+    )
+    va_occ_norm = va_norm_mask & ((va_occ > 0) | (va_exp_occ > 0)) & (va_sched == 1)
+    if large_val and va_occ_norm.any():
+        va_rel = va_res[va_occ_norm] / np.maximum(valid_predictions[va_occ_norm], 0.1)
+        rel_thr = max(0.70, float(np.quantile(va_rel, 0.995)))
+    else:
+        rel_thr = 0.70
+
+    thresholds = {
+        "residual_kwh": res_thr,
+        "isolation_score": if_thr,
+        "empty_residual_kwh": empty_res_thr,
+        "device_runtime_minutes": 15.0,
+        "occupied_relative_min_kwh": 0.05,
+        "occupied_relative_residual": rel_thr,
+        "occupied_utilization_min": 0.93,
+        "occupied_utilization_residual_min": 0.005,
+    }
+    test_records = [rows.records[idx] for idx in split.test]
+    test_flags, _ = classify_hybrid_records(test_records, predictions, test_scores, thresholds)
+    test_predictions = np.asarray(test_flags, dtype=bool)
     labeled = rows.anomaly_labels[split.test] >= 0
     detection_scores = anomaly_metrics(
         rows.anomaly_labels[split.test][labeled], test_predictions[labeled].astype(int)
@@ -445,7 +624,7 @@ def train_and_save(
     booster.save_model(str(output / "forecast_lightgbm.txt"))
     joblib.dump(anomaly_model, output / "anomaly_isolation_forest.joblib", compress=3)
     metadata = {
-        "model_name": "LightGBM normal-energy forecast + Isolation Forest anomaly detection",
+        "model_name": "LightGBM normal-energy forecast + Hybrid residual & Isolation Forest anomaly detector",
         "feature_names": list(FEATURE_NAMES),
         "categorical_features": list(CATEGORICAL_FEATURES),
         "category_maps": rows.category_maps,
@@ -456,7 +635,10 @@ def train_and_save(
         "total_rows": int(len(rows.targets)),
         "periods": _period_stats(rows),
         "forecast_metrics": forecast_scores,
+        "forecast_baselines": forecast_baselines,
+        "prediction_interval": {"nominal": 0.9, "room_q_kwh": room_q90},
         "anomaly_metrics": detection_scores,
+        "anomaly_thresholds": thresholds,
         "anomaly_test_rows_with_ground_truth": int(labeled.sum()),
         "best_iteration": int(booster.best_iteration or num_boost_round),
         "forecast_target": "normal_energy_kwh",

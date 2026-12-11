@@ -46,8 +46,10 @@ from app.services.dataset_aggregation import PeriodKey
 from app.services.dataset_repository import CAMPUS_TIMEZONE, CampusDatasetRepository, DatasetFilters, SERVICE_COLUMNS
 from app.services.energy_service import CampusEnergyPlanningService
 from app.services.ml_models import (
+    ANOMALY_SCAN_COLUMNS,
     FEATURE_NAMES,
     anomaly_values_for_record,
+    classify_hybrid_records,
     encode_feature_values,
     feature_values_for_record,
 )
@@ -81,6 +83,12 @@ class CampusMLArtifacts:
                 return
             self.booster = lgb.Booster(model_file=str(forecast_path))
             self.anomaly_model = joblib.load(anomaly_path)
+            if hasattr(self.anomaly_model, "steps"):
+                for _, step in self.anomaly_model.steps:
+                    if hasattr(step, "n_jobs"):
+                        step.n_jobs = 1
+            elif hasattr(self.anomaly_model, "n_jobs"):
+                self.anomaly_model.n_jobs = 1
             self.metadata = metadata
             self.available = True
         except Exception as exc:
@@ -104,10 +112,31 @@ class CampusMLArtifacts:
         scores = -self.anomaly_model.score_samples(matrix)
         return [int(value) == -1 for value in predictions], [float(value) for value in scores]
 
+    def anomaly_scores_for(self, rows: list[list[float]]) -> list[float]:
+        if not self.available:
+            raise RuntimeError(self.error or "model unavailable")
+        matrix = np.asarray(rows, dtype=np.float32)
+        return [float(value) for value in (-self.anomaly_model.score_samples(matrix))]
+
+    @property
+    def anomaly_thresholds(self) -> dict[str, float] | None:
+        raw = self.metadata.get("anomaly_thresholds")
+        return raw if isinstance(raw, dict) else None
+
+    @property
+    def room_uncertainty_halfwidth(self) -> float | None:
+        pi = self.metadata.get("prediction_interval")
+        if isinstance(pi, dict) and isinstance(pi.get("room_q_kwh"), (int, float)):
+            return float(pi["room_q_kwh"])
+        rmse = self.metadata.get("forecast_metrics", {}).get("rmse")
+        return float(rmse) * 1.645 if isinstance(rmse, (int, float)) else None
+
     def metrics_response(self) -> ModelMetricsResponse:
         regression = self.metadata.get("forecast_metrics", {})
         anomaly = self.metadata.get("anomaly_metrics")
         anomaly_metrics = AnomalyDetectionMetrics(**anomaly) if anomaly else None
+        pi = self.metadata.get("prediction_interval")
+        baselines = self.metadata.get("forecast_baselines")
         return ModelMetricsResponse(
             data_status="simulated",
             message=(
@@ -120,6 +149,11 @@ class CampusMLArtifacts:
             wape=regression.get("wape"),
             r2=regression.get("r2"),
             anomaly_detection_metrics=anomaly_metrics,
+            baseline_metrics=baselines if isinstance(baselines, dict) else None,
+            prediction_interval_level=float(pi["nominal"]) if isinstance(pi, dict) and "nominal" in pi else 0.9,
+            prediction_interval_halfwidth_kwh=round(self.room_uncertainty_halfwidth, 4)
+            if self.room_uncertainty_halfwidth is not None
+            else None,
         )
 
     def explain(
@@ -194,6 +228,7 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
         tariff_per_kwh: float | None = None,
         emission_factor_kg_per_kwh: float | None = None,
         optimization_max_runtime_seconds: float = 5.0,
+        recommendation_advisor: Any = None,
     ):
         super().__init__(repository, tariff_per_kwh=tariff_per_kwh)
         self.weather_service = weather_service
@@ -201,10 +236,11 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
         self._explanations: OrderedDict[
             str, tuple[dict[str, Any], float, str | None, str | None]
         ] = OrderedDict()
-        self._explanation_limit = 4096
+        self._explanation_limit = 24576
         self._planning_records: OrderedDict[tuple[PeriodKey, date], list] = OrderedDict()
         self._planning_lock = threading.Lock()
-        self._planning_cache_limit = 2
+        self._planning_compute_lock = threading.Lock()
+        self._planning_cache_limit = 4
         self._forecast_cache: OrderedDict[tuple[str | None, int], tuple[float, ForecastResponse, int]] = OrderedDict()
         self._forecast_cache_lock = threading.Lock()
         self._forecast_cache_ttl_seconds = 30.0
@@ -221,6 +257,7 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
             tariff_per_kwh=tariff_per_kwh,
             emission_factor_kg_per_kwh=emission_factor_kg_per_kwh,
             max_runtime_seconds=optimization_max_runtime_seconds,
+            advisor=recommendation_advisor,
         )
 
     async def optimize(self, request: OptimizeRequest) -> OptimizationResponse:
@@ -277,6 +314,16 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
             if cached is not None:
                 self._planning_records.move_to_end(cache_key)
         if cached is None:
+            cached = await asyncio.to_thread(self._load_planning_day_sync, period, selected_day, cache_key)
+        return period, selected_day, cached
+
+    def _load_planning_day_sync(self, period: PeriodKey, selected_day: date, cache_key: tuple[PeriodKey, date]) -> list:
+        with self._planning_compute_lock:
+            with self._planning_lock:
+                cached = self._planning_records.get(cache_key)
+                if cached is not None:
+                    self._planning_records.move_to_end(cache_key)
+                    return cached
             start = datetime.combine(selected_day, time.min, tzinfo=CAMPUS_TIMEZONE)
             end = start + timedelta(days=1) - timedelta(microseconds=1)
             columns = SERVICE_COLUMNS | frozenset({
@@ -288,10 +335,12 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
                 "light_runtime_minutes", "computer_runtime_minutes", "projector_runtime_minutes",
                 "indoor_temperature_start_c", "indoor_temperature_end_c", "outdoor_temperature_c",
             })
-            loaded = await asyncio.to_thread(
-                lambda: list(self.repository.iter_records(
-                    filters=DatasetFilters(start=start, end=end), columns=columns
-                ))
+            loaded = list(
+                self.repository.iter_records(
+                    filters=DatasetFilters(start=start, end=end),
+                    columns=columns,
+                    reject_duplicates=False,
+                )
             )
             selected = [
                 record for record in loaded
@@ -302,7 +351,7 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
                 self._planning_records.move_to_end(cache_key)
                 while len(self._planning_records) > self._planning_cache_limit:
                     self._planning_records.popitem(last=False)
-        return period, selected_day, cached
+                return cached
 
     async def weather(self, query: WeatherQuery) -> WeatherResponse:
         return await self.weather_service.weather(query)
@@ -420,30 +469,41 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
                 if cached is not None:
                     self._anomaly_cache.move_to_end(room_id)
                     return cached.model_copy(deep=True)
+                if room_id is not None and None in self._anomaly_cache:
+                    all_cached = self._anomaly_cache[None]
+                    return AnomaliesResponse(
+                        data_status=all_cached.data_status,
+                        message=all_cached.message,
+                        anomalies=[
+                            item.model_copy(deep=True)
+                            for item in all_cached.anomalies
+                            if item.room_id == room_id
+                        ],
+                    )
             return self._compute_anomalies_uncached(room_id)
 
     def _compute_anomalies_uncached(self, room_id: str | None) -> AnomaliesResponse:
         records = self.repository.iter_records(
             filters=DatasetFilters(room_id=room_id),
-            columns=self._training_columns(),
+            columns=ANOMALY_SCAN_COLUMNS,
+            reject_duplicates=False,
         )
         anomalies: list[AnomalyRecord] = []
         batch_records = []
-        batch_features: list[list[float]] = []
         for record in records:
             batch_records.append(record)
-            batch_features.append(_anomaly_features(record))
             if len(batch_records) >= 4096:
-                self._classify_batch(batch_records, batch_features, anomalies)
-                batch_records, batch_features = [], []
+                self._classify_batch(batch_records, anomalies)
+                batch_records = []
         if batch_records:
-            self._classify_batch(batch_records, batch_features, anomalies)
+            self._classify_batch(batch_records, anomalies)
         anomalies.sort(key=lambda item: (item.timestamp, item.room_id, item.incident_id))
         response = AnomaliesResponse(
             data_status="simulated",
             message=(
-                "Isolation Forest predictions on simulated energy inputs. Evidence includes dataset ground-truth labels "
-                "for separate evaluation; anomaly classifications are not causal diagnoses."
+                "Hybrid detector combining LightGBM residuals, normal-only Isolation Forest, and schedule/runtime rules "
+                "on simulated energy inputs (excluding legitimate unscheduled occupancy). Evidence includes ground-truth "
+                "labels for evaluation only."
             ),
             anomalies=anomalies,
         )
@@ -485,14 +545,23 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
         output: list[ForecastPoint],
     ) -> None:
         predictions = self.models.predict_energy(batch)
+        halfwidth = self.models.room_uncertainty_halfwidth
         for (room_id, timestamp, values), prediction in zip(pending, predictions):
             bounded_prediction = max(0.0, prediction)
             self._store_explanation(_stable_prediction_id(room_id, timestamp), values, bounded_prediction)
+            temp_val = values.get("outdoor_temperature_c")
+            outdoor_c = float(temp_val) if isinstance(temp_val, (int, float)) and math.isfinite(temp_val) else None
+            lower = max(0.0, bounded_prediction - halfwidth) if halfwidth is not None else None
+            upper = (bounded_prediction + halfwidth) if halfwidth is not None else None
             output.append(
                 ForecastPoint(
                     room_id=room_id,
                     forecast_timestamp=timestamp,
                     predicted_energy_kwh=bounded_prediction,
+                    uncertainty_lower_kwh=round(lower, 6) if lower is not None else None,
+                    uncertainty_upper_kwh=round(upper, 6) if upper is not None else None,
+                    uncertainty_level=0.9 if halfwidth is not None else None,
+                    outdoor_temperature_c=round(outdoor_c, 2) if outdoor_c is not None else None,
                 )
             )
 
@@ -542,14 +611,26 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
             "configuration_version": saved_profile.get("configuration_version"),
         }
 
-    def _classify_batch(self, records, rows, output) -> None:
-        classifications, scores = self.models.classify_anomalies(rows)
+    def _classify_batch(self, records, output) -> None:
         feature_rows = [
             encode_feature_values(_feature_values(record), self.models.category_maps)
             for record in records
         ]
-        predicted_normal = self.models.predict_energy(feature_rows)
-        for record, is_anomaly, score, prediction in zip(records, classifications, scores, predicted_normal):
+        predicted_normal = [max(0.0, value) for value in self.models.predict_energy(feature_rows)]
+        monitoring_rows = [
+            anomaly_values_for_record(record, predicted)
+            for record, predicted in zip(records, predicted_normal)
+        ]
+        scores = self.models.anomaly_scores_for(monitoring_rows)
+        flags, detected_types = classify_hybrid_records(
+            records,
+            predicted_normal,
+            scores,
+            self.models.anomaly_thresholds,
+        )
+        for record, is_anomaly, detected_type, score, prediction in zip(
+            records, flags, detected_types, scores, predicted_normal
+        ):
             if not is_anomaly:
                 continue
             incident_id = _stable_anomaly_id(record.room_id, record.timestamp, record.source_dataset)
@@ -558,26 +639,27 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
             self._store_explanation(
                 incident_id,
                 values,
-                max(0.0, prediction),
+                prediction,
                 related_incident_id=incident_id,
                 related_prediction_id=prediction_id,
             )
+            residual_kwh = round(max(0.0, record.observed_energy_kwh - prediction), 4)
             label = "anomaly" if record.is_anomaly is True else "normal" if record.is_anomaly is False else None
             output.append(
                 AnomalyRecord(
                     incident_id=incident_id,
                     room_id=record.room_id,
                     timestamp=record.timestamp,
-                    anomaly_type="isolation_forest_prediction",
+                    anomaly_type=detected_type,
                     evidence=[
                         AnomalyEvidence(
                             description="Isolation Forest anomaly score (larger means more unusual)",
-                            observed_value=score,
+                            observed_value=round(score, 4),
                             unit="score",
                         ),
                         AnomalyEvidence(
-                            description="Model classification",
-                            observed_value="predicted_anomaly",
+                            description="Hybrid detector classification",
+                            observed_value=detected_type,
                         ),
                         AnomalyEvidence(
                             description="Dataset-provided ground-truth label (evaluation only)",
@@ -586,16 +668,16 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
                         ),
                         AnomalyEvidence(
                             description="Simulated observed energy",
-                            observed_value=record.observed_energy_kwh,
+                            observed_value=round(record.observed_energy_kwh, 4),
                             unit="kWh",
                         ),
                         AnomalyEvidence(
-                            description="Normal-energy target from dataset",
-                            expected_value=record.normal_energy_kwh,
+                            description="LightGBM normal-energy baseline",
+                            expected_value=round(prediction, 4),
                             unit="kWh",
                         ),
                     ],
-                    estimated_avoidable_energy_kwh=None,
+                    estimated_avoidable_energy_kwh=residual_kwh,
                 )
             )
 

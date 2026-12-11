@@ -21,8 +21,20 @@ class Settings(BaseSettings):
     electricity_tariff_inr_per_kwh: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     grid_emission_factor_kg_per_kwh: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     optimization_max_runtime_seconds: float = Field(default=5.0, gt=0, le=30)
+    deepseek_api_key: str | None = Field(default=None, repr=False)
+    deepseek_base_url: str = "https://api.deepseek.com"
+    deepseek_model: str = "deepseek-chat"
+    deepseek_timeout_seconds: float = Field(default=8.0, gt=0, le=60)
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    @field_validator("deepseek_api_key")
+    @classmethod
+    def normalize_deepseek_key(cls, value: str | None) -> str | None:
+        if isinstance(value, str):
+            stripped = value.strip()
+            return stripped or None
+        return None
 
     @field_validator("api_prefix")
     @classmethod
