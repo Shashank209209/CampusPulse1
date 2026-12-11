@@ -1,4 +1,4 @@
-# CampusPulse ML (Person 3)
+# CampusPulse ML 
 Read-only input: data/campus_dataset_merged.csv.gz. Two 90-day simulated datasets (2025 and 2026), not continuous real meter history. The equipment configurations differ. Use actual future room inventory, timetable and weather for inference. No actual future occupancy or runtime belongs in forecasting.
 ## Setup (Python 3.12 or 3.13 recommended)
 From repository root:
