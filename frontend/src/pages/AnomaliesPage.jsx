@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -39,12 +39,21 @@ export default function AnomaliesPage({ onSourceChange }) {
   const [warning, setWarning] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
+  const roomsRequested = useRef(false);
 
   useEffect(() => {
+    if (loading || error || roomsRequested.current) return undefined;
+    let active = true;
+    roomsRequested.current = true;
     getRooms()
-      .then((res) => setRooms(res.data?.rooms || []))
+      .then((res) => {
+        if (active) setRooms(res.data?.rooms || []);
+      })
       .catch(() => {});
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [loading, error]);
 
   const loadAnomalies = useCallback(async () => {
     setLoading(true);
@@ -129,7 +138,7 @@ export default function AnomaliesPage({ onSourceChange }) {
 
   if (loading && !incidents.length) {
     return (
-      <LoadingSpinner label="Running Isolation Forest scan across dataset (first run may take ~20s)..." />
+      <LoadingSpinner label="Analyzing the full simulated dataset. The first all-campus scan can take over a minute..." />
     );
   }
 

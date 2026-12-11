@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -19,17 +19,18 @@ import {
   getRooms,
   getSavings,
 } from "../api/endpoints";
+import ErrorBanner from "../components/common/ErrorBanner";
 
 const PIPELINE_STAGES = [
   {
     id: "simulate",
     step: "01",
     title: "Virtual Campus Twin",
-    tech: "Python · Open-Meteo · 50 Rooms",
+    tech: "Python · Open-Meteo · Campus Rooms",
     route: "/rooms",
     cta: "Open Room Monitoring",
     summary:
-      "Aggregates room-level simulated consumption across 3 buildings and 50 virtual rooms using equipment counts, capacities, timetables, and Bengaluru Open-Meteo weather.",
+      "Aggregates room-level simulated consumption across campus buildings using equipment counts, capacities, timetables, and Bengaluru Open-Meteo weather.",
     bullets: [
       "30-min interval dataset bundled in backend/data/campus_dataset_merged.csv.gz",
       "Hourly Open-Meteo weather aligned to Asia/Kolkata timestamps",
@@ -48,7 +49,7 @@ const PIPELINE_STAGES = [
     bullets: [
       "Chronological held-out evaluation (MAE, RMSE, WAPE, R²)",
       "Weather-aware future slots with graceful handling if forecast horizon exceeds weather window",
-      "Live campus aggregation across all 50 rooms or single-room drilldown",
+      "Live campus aggregation or single-room drilldown",
     ],
   },
   {
@@ -110,25 +111,67 @@ export default function LandingPage({ onSourceChange }) {
   const [incidents, setIncidents] = useState([]);
   const [savings, setSavings] = useState(null);
   const [metrics, setMetrics] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState(null);
+  const [summarySource, setSummarySource] = useState(null);
+  const [anomaliesLoading, setAnomaliesLoading] = useState(true);
+  const [anomaliesError, setAnomaliesError] = useState(null);
+
+  const loadSummary = useCallback(async () => {
+    setSummaryLoading(true);
+    setSummaryError(null);
+    const requests = [
+      getCampusOverview().then((res) => {
+        setOverview(res.data);
+        setSummarySource(res.source);
+        onSourceChange?.(res.source);
+      }),
+      getRooms().then((res) => {
+        setRooms(res.data?.rooms || []);
+        setSummarySource(res.source);
+        onSourceChange?.(res.source);
+      }),
+      getSavings({ period: "week" }).then((res) => {
+        setSavings(res.data);
+        setSummarySource(res.source);
+        onSourceChange?.(res.source);
+      }),
+      getModelMetrics().then((res) => {
+        setMetrics(res.data);
+        setSummarySource(res.source);
+        onSourceChange?.(res.source);
+      }),
+    ];
+    const results = await Promise.allSettled(requests);
+    const errors = results
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason?.message || "Unable to load a campus summary service.");
+    setSummaryError(errors.length ? [...new Set(errors)].join("; ") : null);
+    setSummaryLoading(false);
+  }, [onSourceChange]);
+
+  const loadAnomalies = useCallback(async () => {
+    setAnomaliesLoading(true);
+    setAnomaliesError(null);
+    try {
+      const res = await getAnomalies();
+      setIncidents(res.data?.incidents || []);
+      setSummarySource((source) => source || res.source);
+      onSourceChange?.(res.source);
+    } catch (err) {
+      setAnomaliesError(err.message || "Unable to load anomaly records.");
+    } finally {
+      setAnomaliesLoading(false);
+    }
+  }, [onSourceChange]);
 
   useEffect(() => {
-    Promise.all([
-      getCampusOverview(),
-      getRooms(),
-      getAnomalies(),
-      getSavings({ period: "week" }),
-      getModelMetrics(),
-    ])
-      .then(([ovRes, rmRes, anomRes, savRes, metRes]) => {
-        setOverview(ovRes.data);
-        setRooms(rmRes.data?.rooms || []);
-        setIncidents(anomRes.data?.incidents || []);
-        setSavings(savRes.data);
-        setMetrics(metRes.data);
-        onSourceChange?.(ovRes.source);
-      })
-      .catch(() => {});
-  }, [onSourceChange]);
+    loadSummary();
+  }, [loadSummary]);
+
+  useEffect(() => {
+    loadAnomalies();
+  }, [loadAnomalies]);
 
   const buildings = useMemo(() => {
     const map = new Map();
@@ -175,6 +218,7 @@ export default function LandingPage({ onSourceChange }) {
 
   return (
     <>
+      <ErrorBanner message={summaryError} onRetry={loadSummary} />
       <section className="landing-hero">
         <div className="hero-grid">
           <div>
@@ -246,7 +290,13 @@ export default function LandingPage({ onSourceChange }) {
                   Virtual Campus Snapshot
                 </div>
                 <div style={{ fontSize: "0.76rem", color: "#557869" }}>
-                  Simulated Dataset & ML Artifact Metrics
+                  {summarySource === "mock"
+                    ? "Illustrative Offline Mock Data"
+                    : summarySource === "live"
+                      ? "Simulated Dataset & ML Artifact Metrics"
+                      : summaryLoading
+                        ? "Loading campus summary…"
+                        : "Campus summary unavailable"}
                 </div>
               </div>
               <span className="sih-ribbon">Closed-Loop AI</span>
@@ -254,16 +304,18 @@ export default function LandingPage({ onSourceChange }) {
 
             <div className="sih-stat-grid">
               <div className="sih-stat-cell">
-                <div className="sih-stat-num">{overview?.total_rooms ?? 50}</div>
+                <div className="sih-stat-num">
+                  {overview?.total_rooms ?? (summaryLoading ? "Loading…" : "Unavailable")}
+                </div>
                 <div className="sih-stat-label">
-                  Rooms across {overview?.total_buildings ?? 3} Buildings
+                  Rooms across {overview?.total_buildings ?? (summaryLoading ? "…" : "—")} Buildings
                 </div>
               </div>
               <div className="sih-stat-cell">
                 <div className="sih-stat-num">
                   {savings?.energy_saved_kwh !== null && savings?.energy_saved_kwh !== undefined
                     ? `${Number(savings.energy_saved_kwh).toLocaleString()}`
-                    : "—"}
+                    : summaryLoading ? "Loading…" : "—"}
                 </div>
                 <div className="sih-stat-label">Est. Weekly Avoidable kWh</div>
               </div>
@@ -272,13 +324,15 @@ export default function LandingPage({ onSourceChange }) {
                   {overview?.total_energy_consumption_kwh !== null &&
                   overview?.total_energy_consumption_kwh !== undefined
                     ? `${Math.round(overview.total_energy_consumption_kwh).toLocaleString()}`
-                    : "—"}
+                    : summaryLoading ? "Loading…" : "—"}
                 </div>
                 <div className="sih-stat-label">Latest Period Total kWh</div>
               </div>
               <div className="sih-stat-cell">
                 <div className="sih-stat-num">
-                  {metrics?.r2 !== null && metrics?.r2 !== undefined ? metrics.r2.toFixed(3) : "—"}
+                  {metrics?.r2 !== null && metrics?.r2 !== undefined
+                    ? metrics.r2.toFixed(3)
+                    : summaryLoading ? "Loading…" : "—"}
                 </div>
                 <div className="sih-stat-label">LightGBM Held-Out R²</div>
               </div>
@@ -388,6 +442,15 @@ export default function LandingPage({ onSourceChange }) {
               </button>
             ))}
           </div>
+
+          {summaryLoading && rooms.length === 0 && (
+            <p className="card-desc" role="status">Loading campus room summary…</p>
+          )}
+          {!summaryLoading && rooms.length === 0 && (
+            <p className="card-desc" role="status">
+              {summaryError ? "Room summary is unavailable." : "No room records are available."}
+            </p>
+          )}
 
           {activeBuilding && (
             <div
@@ -507,6 +570,8 @@ export default function LandingPage({ onSourceChange }) {
           ))}
         </div>
 
+        <ErrorBanner message={anomaliesError} onRetry={loadAnomalies} />
+
         <div className="table-wrap">
           <table>
             <thead>
@@ -554,7 +619,28 @@ export default function LandingPage({ onSourceChange }) {
                   </td>
                 </tr>
               ))}
-              {!filteredIncidents.length && (
+              {anomaliesLoading && (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: "center", color: "#557869" }} role="status">
+                    Scanning the simulated dataset for anomalies. Campus summaries remain available while this runs.
+                  </td>
+                </tr>
+              )}
+              {!anomaliesLoading && anomaliesError && (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: "center", color: "#557869" }}>
+                    Anomaly results are unavailable. Use Retry above to try again.
+                  </td>
+                </tr>
+              )}
+              {!anomaliesLoading && !anomaliesError && incidents.length === 0 && (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: "center", color: "#557869" }}>
+                    No anomaly records were returned.
+                  </td>
+                </tr>
+              )}
+              {!anomaliesLoading && !anomaliesError && incidents.length > 0 && !filteredIncidents.length && (
                 <tr>
                   <td colSpan={7} style={{ textAlign: "center", color: "#557869" }}>
                     No anomaly incidents match your filter.

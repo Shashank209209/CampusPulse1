@@ -11,6 +11,7 @@ import {
   Zap,
   Box,
 } from "lucide-react";
+import roomsMock from "../../mocks/rooms.json";
 
 const NAV_ITEMS = [
   { to: "/", label: "Portal Home", icon: Home },
@@ -23,7 +24,9 @@ const NAV_ITEMS = [
   { to: "/what-if", label: "What-If Twin", icon: SlidersHorizontal },
 ];
 
-export default function Sidebar({ isOpen, onClose }) {
+export default function Sidebar({ isOpen, onClose, dataSource = "mock" }) {
+  const roomCount = dataSource === "live" ? 50 : roomsMock.rooms.length;
+  const roomLabel = dataSource === "live" ? "Virtual Rooms" : "Illustrative Mock Rooms";
   return (
     <>
       <div
@@ -61,7 +64,7 @@ export default function Sidebar({ isOpen, onClose }) {
           <div>
             <strong style={{ color: "#133a2b" }}>Team GLITCH</strong>
           </div>
-          <div>3 Buildings · 50 Virtual Rooms</div>
+          <div>3 Buildings · {roomCount} {roomLabel}</div>
           <div>Closed-Loop Smart Campus Twin</div>
         </div>
       </aside>

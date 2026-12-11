@@ -4,16 +4,16 @@ import Sidebar from "./components/layout/Sidebar";
 import Header from "./components/layout/Header";
 import Footer from "./components/layout/Footer";
 import LoadingSpinner from "./components/common/LoadingSpinner";
-import LandingPage from "./pages/LandingPage";
-import OverviewPage from "./pages/OverviewPage";
-import RoomMonitoringPage from "./pages/RoomMonitoringPage";
-import ForecastPage from "./pages/ForecastPage";
-import AnomaliesPage from "./pages/AnomaliesPage";
-import OptimizationPage from "./pages/OptimizationPage";
-import WhatIfPage from "./pages/WhatIfPage";
-import { getWeather } from "./api/endpoints";
+import { checkBackendHealth, getWeather } from "./api/endpoints";
 
+const LandingPage = lazy(() => import("./pages/LandingPage"));
+const OverviewPage = lazy(() => import("./pages/OverviewPage"));
+const RoomMonitoringPage = lazy(() => import("./pages/RoomMonitoringPage"));
 const Campus3DPage = lazy(() => import("./pages/Campus3DPage"));
+const ForecastPage = lazy(() => import("./pages/ForecastPage"));
+const AnomaliesPage = lazy(() => import("./pages/AnomaliesPage"));
+const OptimizationPage = lazy(() => import("./pages/OptimizationPage"));
+const WhatIfPage = lazy(() => import("./pages/WhatIfPage"));
 
 const PAGE_META = {
   "/": {
@@ -62,7 +62,14 @@ function DashboardShell() {
         setWeather(res.data);
         setDataSource(res.source);
       })
-      .catch(() => {});
+      .catch(async () => {
+        try {
+          await checkBackendHealth();
+          setDataSource("live");
+        } catch {
+          setDataSource("mock");
+        }
+      });
   }, []);
 
   const handleSourceChange = useCallback((source) => {
@@ -73,7 +80,11 @@ function DashboardShell() {
 
   return (
     <div className="app-shell">
-      <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
+      <Sidebar
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        dataSource={dataSource}
+      />
 
       <div className="main-area">
         <Header
@@ -85,23 +96,18 @@ function DashboardShell() {
         />
 
         <main className="page-content">
-          <Routes>
-            <Route path="/" element={<LandingPage onSourceChange={handleSourceChange} />} />
-            <Route path="/overview" element={<OverviewPage onSourceChange={handleSourceChange} />} />
-            <Route path="/rooms" element={<RoomMonitoringPage onSourceChange={handleSourceChange} />} />
-            <Route
-              path="/campus-3d"
-              element={
-                <Suspense fallback={<LoadingSpinner label="Loading 3D Campus Twin..." />}>
-                  <Campus3DPage />
-                </Suspense>
-              }
-            />
-            <Route path="/forecast" element={<ForecastPage onSourceChange={handleSourceChange} />} />
-            <Route path="/anomalies" element={<AnomaliesPage onSourceChange={handleSourceChange} />} />
-            <Route path="/optimization" element={<OptimizationPage onSourceChange={handleSourceChange} />} />
-            <Route path="/what-if" element={<WhatIfPage onSourceChange={handleSourceChange} />} />
-          </Routes>
+          <Suspense fallback={<LoadingSpinner label="Loading CampusPulse..." />}>
+            <Routes>
+              <Route path="/" element={<LandingPage onSourceChange={handleSourceChange} />} />
+              <Route path="/overview" element={<OverviewPage onSourceChange={handleSourceChange} />} />
+              <Route path="/rooms" element={<RoomMonitoringPage onSourceChange={handleSourceChange} />} />
+              <Route path="/campus-3d" element={<Campus3DPage />} />
+              <Route path="/forecast" element={<ForecastPage onSourceChange={handleSourceChange} />} />
+              <Route path="/anomalies" element={<AnomaliesPage onSourceChange={handleSourceChange} />} />
+              <Route path="/optimization" element={<OptimizationPage onSourceChange={handleSourceChange} />} />
+              <Route path="/what-if" element={<WhatIfPage onSourceChange={handleSourceChange} />} />
+            </Routes>
+          </Suspense>
         </main>
 
         <Footer />

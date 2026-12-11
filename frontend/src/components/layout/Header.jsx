@@ -53,11 +53,19 @@ export default function Header({
         </div>
 
         <div className="header-badges">
-          <span className="pill pill-weather" title="Open-Meteo weather (Asia/Kolkata)">
+          <span
+            className="pill pill-weather"
+            title={
+              dataSource === "live"
+                ? "Open-Meteo weather (Asia/Kolkata)"
+                : "Illustrative offline mock weather; not a live observation"
+            }
+          >
             <CloudSun size={15} />
             <span>
               {locName}: {temp !== null && temp !== undefined ? `${temp}°C` : "—"}
               {humidity !== null && humidity !== undefined ? ` · ${humidity}% RH` : ""}
+              {dataSource !== "live" && temp !== null && temp !== undefined ? " · Mock" : ""}
             </span>
           </span>
 

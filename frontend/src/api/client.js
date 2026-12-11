@@ -5,7 +5,7 @@ const allowMockFallback = import.meta.env.VITE_USE_MOCK_FALLBACK !== "false";
 
 export const apiClient = axios.create({
   baseURL,
-  // Cold dataset-backed requests (overview / anomalies) can take 10-40s on first load.
+  // The initial campus summary can take tens of seconds while the CSV is aggregated.
   timeout: 60000,
   headers: {
     Accept: "application/json",
@@ -34,7 +34,11 @@ export function extractErrorMessage(err) {
 }
 
 function isBackendUnreachable(err) {
-  // Network error, proxy 502/504 when backend isn't running, or timeout
+  // Timeouts can mean a valid cold dataset request is still running; do not mask them with mock data.
+  if (err?.code === "ECONNABORTED" || err?.code === "ETIMEDOUT" || err?.code === "ERR_CANCELED") {
+    return false;
+  }
+  // Network error or proxy 502/504 when backend isn't running.
   if (!err?.response) return true;
   return err.response.status === 502 || err.response.status === 504;
 }

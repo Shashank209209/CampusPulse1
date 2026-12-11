@@ -22,17 +22,20 @@ export default function ForecastPage({ onSourceChange }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([getRooms(), getWeather()])
-      .then(([rmRes, wRes]) => {
+    getRooms()
+      .then((rmRes) => {
         setRooms(rmRes.data?.rooms || []);
-        setWeather(wRes.data);
       })
       .catch(() => {});
+    getWeather()
+      .then((wRes) => setWeather(wRes.data))
+      .catch(() => setWeather(null));
   }, []);
 
   const loadForecast = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setForecast(null);
     try {
       const res = await getForecast({
         horizon_hours: horizonHours,
@@ -96,7 +99,9 @@ export default function ForecastPage({ onSourceChange }) {
             </div>
 
             <select value={selectedRoomId} onChange={(e) => setSelectedRoomId(e.target.value)}>
-              <option value="ALL">Entire Campus (Aggregated 50 Rooms)</option>
+              <option value="ALL">
+                {rooms.length ? `Entire Campus (Aggregated ${rooms.length} Rooms)` : "Entire Campus"}
+              </option>
               {rooms.map((r) => (
                 <option key={r.room_id} value={r.room_id}>
                   {r.room_id} ({r.building_id} · {r.room_type})
@@ -157,7 +162,7 @@ export default function ForecastPage({ onSourceChange }) {
       <div className="grid-3">
         <KpiCard
           label="Peak Predicted Load"
-          value={peakPoint ? `${peakPoint.predicted_kwh.toFixed(2)} kWh` : "—"}
+          value={peakPoint ? `${peakPoint.predicted_kwh.toFixed(2)} kWh` : "Unavailable"}
           subtitle={
             peakPoint
               ? `At ${peakPoint.timestamp.slice(0, 16).replace("T", " ")} IST`
@@ -168,7 +173,7 @@ export default function ForecastPage({ onSourceChange }) {
         />
         <KpiCard
           label={`Total Horizon Forecast (${horizonHours}h)`}
-          value={`${totalPredicted.toFixed(1)} kWh`}
+          value={points.length ? `${totalPredicted.toFixed(1)} kWh` : "Unavailable"}
           subtitle={
             selectedRoomId === "ALL"
               ? `Aggregated across ${forecast?.total_raw_points ?? points.length} room-slots`
@@ -186,7 +191,7 @@ export default function ForecastPage({ onSourceChange }) {
           }
           subtitle={
             weather?.humidity_percent !== null && weather?.humidity_percent !== undefined
-              ? `${weather.humidity_percent}% RH · Open-Meteo`
+              ? `${weather.humidity_percent}% RH · ${weather.data_status === "placeholder" ? "Illustrative offline mock" : "Open-Meteo"}`
               : "Open-Meteo weather context"
           }
           icon={ThermometerSun}
@@ -201,18 +206,26 @@ export default function ForecastPage({ onSourceChange }) {
               LightGBM Normal Demand Forecast ({horizonHours}-Hour Horizon)
             </h2>
             <p className="card-desc">
-              {selectedRoomId === "ALL"
-                ? "Summed across all campus rooms per 30-minute timestamp."
-                : `30-minute predictions for room ${selectedRoomId}.`}
+              {points.length
+                ? selectedRoomId === "ALL"
+                  ? "Summed across all campus rooms per 30-minute timestamp."
+                  : `30-minute predictions for room ${selectedRoomId}.`
+                : forecast?.message || "No forecast points are available for this selection."}
             </p>
           </div>
         </div>
-        <ForecastChart
-          points={points}
-          showWeather={showWeather}
-          showBand={showBand}
-          showBaseline={showBaseline}
-        />
+        {points.length ? (
+          <ForecastChart
+            points={points}
+            showWeather={showWeather}
+            showBand={showBand}
+            showBaseline={showBaseline}
+          />
+        ) : (
+          <p className="card-desc" role="status">
+            {forecast?.message || "No forecast points are available for this selection."}
+          </p>
+        )}
       </div>
     </>
   );
