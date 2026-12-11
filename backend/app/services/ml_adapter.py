@@ -81,7 +81,8 @@ class CampusMLArtifacts:
             if metadata.get("feature_names") != list(FEATURE_NAMES):
                 self.error = "Saved model feature contract does not match this backend version."
                 return
-            self.booster = lgb.Booster(model_file=str(forecast_path))
+            # Git on Windows can convert LF to CRLF, invalidating LightGBM byte offsets.
+            self.booster = lgb.Booster(model_str=forecast_path.read_text(encoding="utf-8"))
             self.anomaly_model = joblib.load(anomaly_path)
             if hasattr(self.anomaly_model, "steps"):
                 for _, step in self.anomaly_model.steps:
@@ -229,10 +230,11 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
         emission_factor_kg_per_kwh: float | None = None,
         optimization_max_runtime_seconds: float = 5.0,
         recommendation_advisor: Any = None,
+        load_legacy_models: bool = True,
     ):
         super().__init__(repository, tariff_per_kwh=tariff_per_kwh)
         self.weather_service = weather_service
-        self.models = CampusMLArtifacts(model_dir)
+        self.models = CampusMLArtifacts(model_dir) if load_legacy_models else SimpleNamespace(available=False, metadata={})
         self._explanations: OrderedDict[
             str, tuple[dict[str, Any], float, str | None, str | None]
         ] = OrderedDict()

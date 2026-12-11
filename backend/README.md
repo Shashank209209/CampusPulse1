@@ -55,3 +55,24 @@ The current source dataset has some occupied intervals whose indoor temperatures
 ```powershell
 py -m pytest
 ```
+
+## Selected Person 3 model integration
+The default provider is `ML_MODEL_SOURCE=person3` and uses the saved artifacts in
+`../ml/models/` through `ml.inference`. The older backend model bundle is retained
+as an explicit alternative via `ML_MODEL_SOURCE=backend`. Neither provider trains
+at startup. Missing selected artifacts fail explicitly; there is no silent model switch.
+Use a single Python environment containing both ML and backend dependencies.
+From the repository root:
+
+```powershell
+.\ml\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+cd backend
+..\ml\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+```
+
+Forecast responses keep per-room points and add optional `campus_forecasts`,
+with independently calibrated campus bounds. The frontend must not sum room
+uncertainty bounds as though they were 90% campus bounds. Future inputs reuse
+the latest matching weekday timetable, with explicitly disclosed historical
+template weather for missing Open-Meteo slots. Anomaly results use the selected
+combined detector; residual excess is not asserted as verified avoidable energy.

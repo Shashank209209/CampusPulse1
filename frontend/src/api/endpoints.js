@@ -181,13 +181,14 @@ function adaptForecast(payload, params = {}) {
       existing.room_count += 1;
       byTime.set(pt.forecast_timestamp, existing);
     });
+    const calibrated = new Map((payload.campus_forecasts || []).map(pt => [pt.forecast_timestamp, pt]));
     points = Array.from(byTime.values())
       .sort((a, b) => a.timestamp.localeCompare(b.timestamp))
       .map((item) => ({
         timestamp: item.timestamp,
         predicted_kwh: Number(item.predicted_kwh.toFixed(3)),
-        lower_bound_kwh: item.hasBounds ? Number(item.lower_bound_kwh.toFixed(3)) : null,
-        upper_bound_kwh: item.hasBounds ? Number(item.upper_bound_kwh.toFixed(3)) : null,
+        lower_bound_kwh: !allowedSet ? (calibrated.get(item.timestamp)?.uncertainty_lower_kwh ?? null) : null,
+        upper_bound_kwh: !allowedSet ? (calibrated.get(item.timestamp)?.uncertainty_upper_kwh ?? null) : null,
         outdoor_temperature:
           item.temp_count > 0 ? Number((item.temp_sum / item.temp_count).toFixed(1)) : null,
         room_count: item.room_count,

@@ -35,7 +35,11 @@ def get_services() -> CampusPulseBackend:
             model=settings.deepseek_model,
             timeout_seconds=settings.deepseek_timeout_seconds,
         )
-        return DatasetMLCampusPulseServices(
+        service_class = DatasetMLCampusPulseServices
+        if settings.ml_model_source == "person3":
+            from app.services.person3_adapter import Person3CampusServices
+            service_class = Person3CampusServices
+        return service_class(
             repository,
             weather,
             backend_dir / "models",

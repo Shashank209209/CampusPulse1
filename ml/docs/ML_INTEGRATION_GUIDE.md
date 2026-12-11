@@ -78,3 +78,9 @@ backend process to reload thresholds. Weather verification supports strict fresh
 requests using `python -m ml.verify_weather --live` and public weather adapters
 accept `force_refresh=True`. A strict refresh raises on network failure instead
 of silently returning cached data; the verification CLI labels any cache fallback.
+
+## Person 3 integration
+The default ML provider now uses this module directly from the FastAPI backend.
+The selected model binaries and evaluation reports are unchanged. Set backend
+`ML_MODEL_SOURCE=backend` only to explicitly select the older backend implementation.
+The new API parity tests exercise actual saved model inference, not training.

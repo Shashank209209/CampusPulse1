@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
     log_level: str = "INFO"
     use_mock_services: bool = False
+    ml_model_source: Literal["person3", "backend"] = "person3"
     weather_latitude: float = Field(default=12.9716, ge=-90, le=90)
     weather_longitude: float = Field(default=77.5946, ge=-180, le=180)
     weather_location: str = "Bengaluru, IN"
