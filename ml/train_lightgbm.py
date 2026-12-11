@@ -1,9 +1,9 @@
 from .config import SEED
 from .preprocessing import ForecastPreprocessor
 from .evaluate_forecast import metrics
-def train_forecast(train,valid):
+def train_forecast(train,valid,*,drop_features=()):
     import lightgbm as lgb
-    prep=ForecastPreprocessor().fit(train)
+    prep=ForecastPreprocessor(drop_features=drop_features).fit(train)
     x,v=prep.transform(train),prep.transform(valid)
     best=None
     for leaves,rate in [(31,.08),(63,.05)]:
