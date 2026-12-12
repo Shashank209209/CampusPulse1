@@ -14,6 +14,14 @@ uvicorn app.main:app --reload
 
 Swagger UI is available at `/docs`; OpenAPI JSON is at `/openapi.json`.
 
+For a hosted deployment, configure the service root directory as `backend/`, install
+`requirements.txt`, and use `python run.py` as the start command. The launcher binds
+to `0.0.0.0` and uses the platform-provided `PORT` (falling back to `8000` for
+local use). Set `CORS_ORIGINS` in the backend host to a JSON array containing the
+exact deployed frontend origin(s). Set `VITE_API_BASE_URL` in the frontend host
+to the backend's public origin before building the frontend; the Vite `/api` proxy
+is development-only and is not included in production builds.
+
 ## Dataset and model artifacts
 
 The bundled `data/campus_dataset_merged.csv.gz` contains simulated energy estimates, not actual meter readings. Campus overview and room endpoints aggregate the dataset. The two historical periods stay separate. Weather uses Open-Meteo; LightGBM forecasts `normal_energy_kwh`; Isolation Forest classifies unusual energy records; SHAP provides explanations for LightGBM predictions; model metrics use chronological held-out data. These endpoints keep simulated-energy labeling.
