@@ -11,5 +11,11 @@
 **/node_modules/
 frontend/dist/
 frontend/dist-vtu/
+frontend/dist-firebase/
+backend/static/
+backend/data/.*.pkl
+backend/data/.*.tmp
+.firebaserc
+.firebase/
 .DS_Store
 Thumbs.db

@@ -1,0 +1,35 @@
+{
+  "hosting": {
+    "public": "frontend/dist-firebase",
+    "ignore": [
+      "firebase.json",
+      "firebase.cloudrun.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "campuspulse",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "source": "/health",
+        "run": {
+          "serviceId": "campuspulse",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "source": "/vtu/**",
+        "destination": "/vtu/index.html"
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}

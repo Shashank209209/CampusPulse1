@@ -1,0 +1,21 @@
+{
+  "hosting": {
+    "public": "frontend/dist-firebase",
+    "ignore": [
+      "firebase.json",
+      "firebase.cloudrun.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/vtu/**",
+        "destination": "/vtu/index.html"
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}

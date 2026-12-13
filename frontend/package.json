@@ -8,6 +8,7 @@
     "dev:vtu": "vite --config vite.vtu.config.js --port 5174",
     "build": "vite build",
     "build:vtu": "vite build --config vite.vtu.config.js",
+    "build:firebase": "node scripts/build-firebase.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

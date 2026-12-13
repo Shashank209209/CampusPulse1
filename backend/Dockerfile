@@ -18,6 +18,8 @@ COPY app ./app
 COPY data ./data
 COPY models ./models
 
+RUN python -c "from pathlib import Path; from app.services.dataset_adapter import DatasetCampusPulseServices; from app.services.dataset_repository import CampusDatasetRepository; DatasetCampusPulseServices(CampusDatasetRepository(Path('data/campus_dataset_merged.csv.gz')))._load_snapshot()"
+
 RUN useradd --create-home --shell /bin/bash appuser \
     && mkdir -p /app/vtu_data /app/data/weather_cache /app/data/student_uploads \
     && chown -R appuser:appuser /app

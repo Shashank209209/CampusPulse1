@@ -1,34 +1,17 @@
 services:
   - type: web
-    name: campuspulse-api
+    name: campuspulse
     runtime: docker
-    rootDir: backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
-    # Default to free ($0) for initial Blueprint deploy.
-    # For always-on hosting, >512MB RAM stability with the full 432k-row dataset,
-    # and persistent VTU uploads across deploys, switch to `1c-2g` + uncomment disk & VTU_STORAGE_DIR:
-    # plan: 1c-2g
-    # disk:
-    #   name: campuspulse-vtu-data
-    #   mountPath: /app/vtu_data
-    #   sizeGB: 1
     plan: free
     envVars:
       - key: APP_ENV
         value: production
       - key: LOG_LEVEL
         value: INFO
-      # Set to "true" if the 512 MB free instance runs low on memory on cold CSV scans.
       - key: USE_MOCK_SERVICES
         value: "false"
-      # Uncomment when attaching the persistent disk above:
-      # - key: VTU_STORAGE_DIR
-      #   value: /app/vtu_data
-      - key: CORS_ORIGINS
-        value: '["http://localhost:5173","http://localhost:5174"]'
-      - key: CORS_ORIGIN_REGEX
-        value: '^https://.*\.(onrender\.com|vercel\.app)$'
       - key: ELECTRICITY_TARIFF_INR_PER_KWH
         value: "8.0"
       - key: GRID_EMISSION_FACTOR_KG_PER_KWH
@@ -41,45 +24,3 @@ services:
         value: https://api.deepseek.com
       - key: DEEPSEEK_MODEL
         value: deepseek-chat
-
-  - type: web
-    name: campuspulse-frontend
-    runtime: static
-    rootDir: frontend
-    buildCommand: npm ci && npm run build
-    staticPublishPath: dist
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    envVars:
-      - key: VITE_API_BASE_URL
-        fromService:
-          name: campuspulse-api
-          type: web
-          property: host
-      - key: VITE_USE_MOCK_FALLBACK
-        value: "false"
-      - key: VITE_VTU_PORTAL_URL
-        sync: false
-
-  - type: web
-    name: campuspulse-vtu-portal
-    runtime: static
-    rootDir: frontend
-    buildCommand: npm ci && npm run build:vtu
-    staticPublishPath: dist-vtu
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    envVars:
-      - key: VITE_API_BASE_URL
-        fromService:
-          name: campuspulse-api
-          type: web
-          property: host
-      - key: VITE_USE_MOCK_FALLBACK
-        value: "false"
-      - key: VITE_MAIN_APP_URL
-        sync: false

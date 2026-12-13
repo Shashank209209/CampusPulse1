@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import logging
+from pathlib import Path
 import re
 from time import perf_counter
 from uuid import uuid4
@@ -7,7 +8,7 @@ from uuid import uuid4
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 
 from app.api.contributions_router import contributions_router
 from app.api.router import api_router
@@ -142,3 +143,68 @@ async def health() -> dict[str, str]:
 
 app.include_router(api_router, prefix=settings.api_prefix)
 app.include_router(contributions_router, prefix=settings.api_prefix)
+
+
+def _resolve_static_dirs(app_settings) -> tuple[Path | None, Path | None]:
+    backend_dir = Path(__file__).resolve().parents[1]
+    project_root = backend_dir.parent
+
+    main_dir: Path | None = None
+    if app_settings.static_main_dir:
+        cand = Path(app_settings.static_main_dir).resolve()
+        if (cand / "index.html").is_file():
+            main_dir = cand
+    elif (backend_dir / "static" / "main" / "index.html").is_file():
+        main_dir = (backend_dir / "static" / "main").resolve()
+    elif app_settings.serve_static and (project_root / "frontend" / "dist" / "index.html").is_file():
+        main_dir = (project_root / "frontend" / "dist").resolve()
+
+    vtu_dir: Path | None = None
+    if app_settings.static_vtu_dir:
+        cand = Path(app_settings.static_vtu_dir).resolve()
+        if (cand / "index.html").is_file():
+            vtu_dir = cand
+    elif (backend_dir / "static" / "vtu" / "index.html").is_file():
+        vtu_dir = (backend_dir / "static" / "vtu").resolve()
+    elif app_settings.serve_static and (project_root / "frontend" / "dist-vtu-sub" / "index.html").is_file():
+        vtu_dir = (project_root / "frontend" / "dist-vtu-sub").resolve()
+
+    return main_dir, vtu_dir
+
+
+def _serve_spa_file(base_dir: Path, rel_path: str) -> FileResponse:
+    cleaned = rel_path.lstrip("/")
+    if cleaned:
+        candidate = (base_dir / cleaned).resolve()
+        if candidate.is_relative_to(base_dir) and candidate.is_file():
+            return FileResponse(candidate)
+    return FileResponse(base_dir / "index.html")
+
+
+def _mount_static_frontends(fastapi_app: FastAPI, app_settings) -> None:
+    main_dir, vtu_dir = _resolve_static_dirs(app_settings)
+    if not main_dir and not vtu_dir:
+        return
+
+    if vtu_dir:
+        @fastapi_app.get("/vtu", include_in_schema=False)
+        async def redirect_vtu_slash() -> RedirectResponse:
+            return RedirectResponse(url="/vtu/", status_code=307)
+
+        @fastapi_app.get("/vtu/{full_path:path}", include_in_schema=False)
+        async def serve_vtu_spa(full_path: str) -> FileResponse:
+            return _serve_spa_file(vtu_dir, full_path)
+
+    if main_dir:
+        @fastapi_app.get("/{full_path:path}", include_in_schema=False)
+        async def serve_main_spa(full_path: str) -> FileResponse:
+            if (
+                full_path == "api"
+                or full_path.startswith("api/")
+                or full_path in {"docs", "redoc", "openapi.json", "health"}
+            ):
+                raise HTTPException(status_code=404, detail="Not found")
+            return _serve_spa_file(main_dir, full_path)
+
+
+_mount_static_frontends(app, settings)

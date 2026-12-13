@@ -6,4 +6,7 @@ venv/
 __pycache__/
 .pytest_cache/
 *.pyc
+static/
+data/.*.pkl
+data/.*.tmp
 .DS_Store

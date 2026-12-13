@@ -108,10 +108,31 @@ cp backend/.env.example backend/.env
 docker compose up --build -d
 ```
 
-### Option B: Cloud PaaS (Render + Vercel)
-1. **All-in-One on Render:** Connect the GitHub repository using [render.yaml](render.yaml), which provisions `campuspulse-api` (`backend/Dockerfile`, defaulting to `plan: free` — uncomment `plan: 1c-2g` + the `/app/vtu_data` disk in [render.yaml](render.yaml) for >512 MB RAM headroom and persistent uploads) alongside both free static frontends (`campuspulse-frontend` and `campuspulse-vtu-portal`). On deploy, fill in `DEEPSEEK_API_KEY`, `VTU_PORTAL_PASSWORD`, and link `VITE_VTU_PORTAL_URL` / `VITE_MAIN_APP_URL` between the two static sites (`VITE_API_BASE_URL` and `.onrender.com`/`.vercel.app` CORS are pre-wired automatically). Note: on a 512 MB `free` instance, set `USE_MOCK_SERVICES=true` if cold 432k-row dataset scans exceed memory.
-2. **Frontends on Vercel:**
-   * **Main Dashboard Project:** Root Directory `frontend`, uses [frontend/vercel.json](frontend/vercel.json) (`npm run build` → `dist`), set `VITE_API_BASE_URL` and `VITE_VTU_PORTAL_URL`.
-   * **VTU Student Portal Project:** Root Directory `frontend`, Build Command `npm run build:vtu`, Output Directory `dist-vtu` (see [frontend/vercel.vtu.json](frontend/vercel.vtu.json)), set `VITE_API_BASE_URL` and `VITE_MAIN_APP_URL`.
+### Option B: Deploy as ONE Single Web Service (Render / Cloud Run — No Blueprint Needed)
+The repository root [Dockerfile](Dockerfile) compiles both the Main Dashboard (`/`) and VTU Student Portal (`/vtu/`) and serves them directly from FastAPI on a single `$PORT` (`8000`) alongside `/api/*`, `/health`, and `/docs`, with the dataset snapshot pre-cached for sub-second `/api/rooms` & `/api/campus/overview` responses.
 
-> **Security Reminder:** Never commit `backend/.env` or API keys. Keep `APP_ENV=production`, rotate `VTU_PORTAL_PASSWORD` before public demos, and restrict `CORS_ORIGINS` to your deployed frontend origins.
+* **Render Web Service:** Dashboard → **New +** → **Web Service** → select repo → **Language: `Docker`** (leave Root Directory blank so it picks up root [Dockerfile](Dockerfile)) → set `DEEPSEEK_API_KEY`, `VTU_PORTAL_PASSWORD` (`cmrit@123`), `ELECTRICITY_TARIFF_INR_PER_KWH=8.0`, `GRID_EMISSION_FACTOR_KG_PER_KWH=0.72` (set `USE_MOCK_SERVICES=true` if deploying on a 512 MB Free instance).
+* **Google Cloud Run (`gcloud`):**
+  ```bash
+  gcloud run deploy campuspulse --source . --region asia-south1 --port 8080 --memory 1Gi --allow-unauthenticated
+  ```
+
+### Option C: Firebase Hosting
+1. **Free Spark Plan (`$0`, with Render Web Service backend URL):**
+   ```bash
+   cp .firebaserc.example .firebaserc   # set your Firebase project ID
+   cd frontend
+   VITE_API_BASE_URL=https://<your-render-service>.onrender.com npm run build:firebase
+   cd ..
+   npx firebase-tools login
+   npx firebase-tools deploy --only hosting
+   ```
+   *(Ensure `CORS_ORIGIN_REGEX='^https://.*\.(web\.app|firebaseapp\.com|onrender\.com)$'` is set on your backend.)*
+2. **Blaze Plan (Firebase Hosting + Cloud Run `campuspulse` single container proxy):**
+   Use [firebase.cloudrun.json](firebase.cloudrun.json):
+   ```bash
+   cd frontend && npm run build:firebase && cd ..
+   npx firebase-tools deploy --only hosting --config firebase.cloudrun.json
+   ```
+
+> **Security Reminder:** Never commit `backend/.env` or API keys. Keep `APP_ENV=production`, rotate `VTU_PORTAL_PASSWORD` before public demos, and restrict `CORS_ORIGINS` / `CORS_ORIGIN_REGEX` to your deployed origins.

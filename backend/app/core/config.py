@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     deepseek_timeout_seconds: float = Field(default=8.0, gt=0, le=60)
     vtu_portal_password: str = Field(default="cmrit@123", repr=False)
     vtu_storage_dir: str | None = None
+    serve_static: bool = False
+    static_main_dir: str | None = None
+    static_vtu_dir: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

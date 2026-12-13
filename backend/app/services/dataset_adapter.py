@@ -1,6 +1,10 @@
 """Dataset-backed campus read methods; all remaining services stay simulated."""
 
 import asyncio
+import hashlib
+import logging
+import os
+import pickle
 import threading
 from pathlib import Path
 
@@ -28,6 +32,10 @@ _EQUIPMENT_TYPES = {
 }
 
 
+_SNAPSHOT_CACHE_VERSION = 1
+_SNAPSHOT_CACHE_MIN_BYTES = 1_000_000
+
+
 class DatasetCampusPulseServices(MockCampusPulseServices):
     """Use simulated dataset data for campus, rooms, and anomaly reads only."""
 
@@ -37,10 +45,60 @@ class DatasetCampusPulseServices(MockCampusPulseServices):
         self._snapshot: DatasetSnapshot | None = None
         self._snapshot_lock = threading.Lock()
 
+    def _dataset_signature(self) -> tuple[Path, int, str] | None:
+        if os.environ.get("CAMPUSPULSE_DISABLE_SNAPSHOT_CACHE") == "1":
+            return None
+        path = getattr(self.repository, "path", None)
+        if not isinstance(path, Path) or not path.is_file():
+            return None
+        size = path.stat().st_size
+        if size < _SNAPSHOT_CACHE_MIN_BYTES:
+            return None
+        with path.open("rb") as handle:
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        return path.parent / f".{path.name}.snapshot_v{_SNAPSHOT_CACHE_VERSION}.pkl", size, digest
+
     def _load_snapshot(self) -> DatasetSnapshot:
         with self._snapshot_lock:
-            if self._snapshot is None:
-                self._snapshot = build_dataset_snapshot(self.repository.iter_records())
+            if self._snapshot is not None:
+                return self._snapshot
+            sig = self._dataset_signature()
+            if sig is not None:
+                cache_path, size, digest = sig
+                if cache_path.is_file():
+                    try:
+                        payload = pickle.loads(cache_path.read_bytes())
+                        if (
+                            isinstance(payload, dict)
+                            and payload.get("version") == _SNAPSHOT_CACHE_VERSION
+                            and payload.get("size") == size
+                            and payload.get("sha256") == digest
+                            and isinstance(payload.get("snapshot"), DatasetSnapshot)
+                        ):
+                            self._snapshot = payload["snapshot"]
+                            return self._snapshot
+                    except Exception as exc:
+                        logging.getLogger(__name__).warning("snapshot_cache_read_failed reason=%s", type(exc).__name__)
+            snapshot = build_dataset_snapshot(self.repository.iter_records())
+            if sig is not None:
+                cache_path, size, digest = sig
+                try:
+                    tmp = cache_path.with_suffix(".tmp")
+                    tmp.write_bytes(
+                        pickle.dumps(
+                            {
+                                "version": _SNAPSHOT_CACHE_VERSION,
+                                "size": size,
+                                "sha256": digest,
+                                "snapshot": snapshot,
+                            },
+                            protocol=pickle.HIGHEST_PROTOCOL,
+                        )
+                    )
+                    tmp.replace(cache_path)
+                except OSError as exc:
+                    logging.getLogger(__name__).warning("snapshot_cache_write_skipped reason=%s", type(exc).__name__)
+            self._snapshot = snapshot
             return self._snapshot
 
     async def _get_snapshot(self) -> DatasetSnapshot:

@@ -40,8 +40,8 @@ export function getMainPortalUrl() {
 
 export const apiClient = axios.create({
   baseURL,
-  // Cold dataset-backed requests (overview / anomalies) can take 10-40s on first load.
-  timeout: 60000,
+  // Cold anomaly scans can take >60s on constrained cloud instances; keep generous headroom.
+  timeout: 120000,
   headers: {
     Accept: "application/json",
     "Content-Type": "application/json",
@@ -69,8 +69,8 @@ export function extractErrorMessage(err) {
 }
 
 function isBackendUnreachable(err) {
-  // Network error, proxy 502/504 when backend isn't running, or timeout
-  if (!err?.response) return true;
+  // Network error, static SPA HTML fallback on unmounted /api, proxy 502/504, or timeout
+  if (err?.isUnreachable || !err?.response) return true;
   return err.response.status === 502 || err.response.status === 504;
 }
 
@@ -90,6 +90,12 @@ export async function requestWithAdapter(
   try {
     const response = await apiCall();
     const payload = response?.data;
+    const contentType = String(response?.headers?.["content-type"] || "");
+    if (typeof payload === "string" || contentType.includes("text/html")) {
+      const htmlErr = new Error("Backend API is not mounted on this static host.");
+      htmlErr.isUnreachable = true;
+      throw htmlErr;
+    }
     return {
       data: adapter ? adapter(payload) : payload,
       source: "live",
