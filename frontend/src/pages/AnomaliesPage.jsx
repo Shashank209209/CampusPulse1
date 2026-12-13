@@ -313,8 +313,8 @@ export default function AnomaliesPage({ onSourceChange }) {
           {expLoading ? (
             <LoadingSpinner label="Computing TreeExplainer SHAP values..." />
           ) : (
-            <div className="grid-2" style={{ gap: "22px" }}>
-              <div>
+            <div className="grid-2 incident-explanation-grid" style={{ gap: "22px" }}>
+              <div className="incident-chart-column">
                 <h3 style={{ marginTop: 0, marginBottom: "10px", fontSize: "0.92rem", color: "#133a2b" }}>
                   SHAP Model Contributions (LightGBM Normal Prediction)
                 </h3>

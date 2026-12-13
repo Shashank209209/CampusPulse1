@@ -80,7 +80,10 @@ export default function ShapBarChart({ contributions = [] }) {
             x: values,
             y: labels,
             text: values.map((v) => `${v >= 0 ? "+" : ""}${v.toFixed(3)} kWh`),
-            textposition: "outside",
+            textposition: "auto",
+            insidetextanchor: "end",
+            constraintext: "both",
+            textfont: { size: 11, color: "#ffffff" },
             cliponaxis: false,
             marker: {
               color: colors,
@@ -92,16 +95,18 @@ export default function ShapBarChart({ contributions = [] }) {
         layout={{
           ...BASE_PLOT_LAYOUT,
           height: chartHeight,
-          margin: { t: 10, r: 84, b: 44, l: 170 },
+          margin: { t: 10, r: 92, b: 52, l: 245 },
+          uniformtext: { minsize: 10, mode: "hide" },
           hovermode: "closest",
           xaxis: {
-            title: "SHAP Contribution to Predicted Normal Energy (kWh)",
+            title: { text: "SHAP Contribution to Predicted Normal Energy (kWh)", font: { size: 12 } },
             zeroline: true,
             zerolinecolor: "#64748b",
             zerolinewidth: 1.5,
             gridcolor: "#eaf4ef",
+            tickfont: { size: 11 },
           },
-          yaxis: { automargin: true },
+          yaxis: { automargin: true, tickfont: { size: 11 } },
         }}
         config={BASE_PLOT_CONFIG}
         useResizeHandler
