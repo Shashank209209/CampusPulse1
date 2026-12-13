@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from datetime import datetime, timedelta
 
 import httpx
@@ -13,6 +14,7 @@ from app.schemas.common import AnomaliesResponse, AnomalyRecord, ForecastPoint, 
 from app.services.dataset_aggregation import PeriodKey, build_dataset_snapshot
 from app.services.dataset_repository import CAMPUS_TIMEZONE, CampusDatasetRecord
 from app.services.energy_service import CampusEnergyPlanningService
+from app.services.ml_models import anomaly_values_for_record, feature_values_for_record
 from app.services.recommendation_llm import DeepSeekRecommendationAdvisor
 from tests.test_energy_phase4 import sample_records
 
@@ -21,6 +23,19 @@ def test_deepseek_settings_normalize_blank_key(monkeypatch):
     monkeypatch.setenv("DEEPSEEK_API_KEY", "   ")
     settings = Settings(_env_file=None)
     assert settings.deepseek_api_key is None
+
+
+def test_anomaly_features_match_when_reused_for_prediction_and_scoring():
+    record = sample_records()[16]
+    features = feature_values_for_record(record)
+
+    computed = anomaly_values_for_record(record, 0.42)
+    reused = anomaly_values_for_record(record, 0.42, features)
+    assert len(computed) == len(reused)
+    assert all(
+        left == right or (math.isnan(left) and math.isnan(right))
+        for left, right in zip(computed, reused)
+    )
 
 
 def test_deepseek_advisor_caches_and_falls_back_on_error():

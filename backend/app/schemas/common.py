@@ -93,6 +93,7 @@ class ForecastPoint(APIModel):
 class ForecastResponse(ServiceResponse):
     room_id: RoomIdentifier | None = None
     forecasts: list[ForecastPoint] = Field(default_factory=list)
+    campus_forecasts: list[ForecastPoint] = Field(default_factory=list)
 
 
 class AnomalyEvidence(APIModel):

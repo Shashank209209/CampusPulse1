@@ -81,7 +81,8 @@ class CampusMLArtifacts:
             if metadata.get("feature_names") != list(FEATURE_NAMES):
                 self.error = "Saved model feature contract does not match this backend version."
                 return
-            self.booster = lgb.Booster(model_file=str(forecast_path))
+            # Git on Windows can convert LF to CRLF, invalidating LightGBM byte offsets.
+            self.booster = lgb.Booster(model_str=forecast_path.read_text(encoding="utf-8"))
             self.anomaly_model = joblib.load(anomaly_path)
             if hasattr(self.anomaly_model, "steps"):
                 for _, step in self.anomaly_model.steps:
@@ -229,10 +230,11 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
         emission_factor_kg_per_kwh: float | None = None,
         optimization_max_runtime_seconds: float = 5.0,
         recommendation_advisor: Any = None,
+        load_legacy_models: bool = True,
     ):
         super().__init__(repository, tariff_per_kwh=tariff_per_kwh)
         self.weather_service = weather_service
-        self.models = CampusMLArtifacts(model_dir)
+        self.models = CampusMLArtifacts(model_dir) if load_legacy_models else SimpleNamespace(available=False, metadata={})
         self._explanations: OrderedDict[
             str, tuple[dict[str, Any], float, str | None, str | None]
         ] = OrderedDict()
@@ -612,14 +614,15 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
         }
 
     def _classify_batch(self, records, output) -> None:
+        feature_values = [_feature_values(record) for record in records]
         feature_rows = [
-            encode_feature_values(_feature_values(record), self.models.category_maps)
-            for record in records
+            encode_feature_values(values, self.models.category_maps)
+            for values in feature_values
         ]
         predicted_normal = [max(0.0, value) for value in self.models.predict_energy(feature_rows)]
         monitoring_rows = [
-            anomaly_values_for_record(record, predicted)
-            for record, predicted in zip(records, predicted_normal)
+            anomaly_values_for_record(record, predicted, values)
+            for record, predicted, values in zip(records, predicted_normal, feature_values)
         ]
         scores = self.models.anomaly_scores_for(monitoring_rows)
         flags, detected_types = classify_hybrid_records(
@@ -628,13 +631,12 @@ class DatasetMLCampusPulseServices(DatasetCampusPulseServices):
             scores,
             self.models.anomaly_thresholds,
         )
-        for record, is_anomaly, detected_type, score, prediction in zip(
-            records, flags, detected_types, scores, predicted_normal
+        for record, values, is_anomaly, detected_type, score, prediction in zip(
+            records, feature_values, flags, detected_types, scores, predicted_normal
         ):
             if not is_anomaly:
                 continue
             incident_id = _stable_anomaly_id(record.room_id, record.timestamp, record.source_dataset)
-            values = _feature_values(record)
             prediction_id = _stable_prediction_id(record.room_id, record.timestamp)
             self._store_explanation(
                 incident_id,

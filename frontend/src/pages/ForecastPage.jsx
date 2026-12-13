@@ -22,17 +22,20 @@ export default function ForecastPage({ onSourceChange }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Promise.all([getRooms(), getWeather()])
-      .then(([rmRes, wRes]) => {
+    getRooms()
+      .then((rmRes) => {
         setRooms(rmRes.data?.rooms || []);
-        setWeather(wRes.data);
       })
       .catch(() => {});
+    getWeather()
+      .then((wRes) => setWeather(wRes.data))
+      .catch(() => setWeather(null));
   }, []);
 
   const loadForecast = useCallback(async () => {
     setLoading(true);
     setError(null);
+    setForecast(null);
     try {
       const res = await getForecast({
         horizon_hours: horizonHours,
@@ -69,7 +72,7 @@ export default function ForecastPage({ onSourceChange }) {
       {!error && warning && <ErrorBanner message={warning} variant="warn" onRetry={loadForecast} />}
 
       <div className="card">
-        <div className="inline-controls-strip">
+        <div className="toolbar" style={{ justifyContent: "space-between", marginBottom: "10px" }}>
           <div className="toolbar">
             <div className="btn-group" role="group" aria-label="Forecast Horizon">
               <button
@@ -96,7 +99,9 @@ export default function ForecastPage({ onSourceChange }) {
             </div>
 
             <select value={selectedRoomId} onChange={(e) => setSelectedRoomId(e.target.value)}>
-              <option value="ALL">Entire Campus (Aggregated 50 Rooms)</option>
+              <option value="ALL">
+                {rooms.length ? `Entire Campus (Aggregated ${rooms.length} Rooms)` : "Entire Campus"}
+              </option>
               {rooms.map((r) => (
                 <option key={r.room_id} value={r.room_id}>
                   {r.room_id} ({r.building_id} · {r.room_type})
@@ -108,6 +113,7 @@ export default function ForecastPage({ onSourceChange }) {
           <button
             type="button"
             className="btn-sih-pill"
+            style={{ padding: "7px 14px", fontSize: "0.8rem" }}
             onClick={() =>
               navigate(
                 selectedRoomId !== "ALL"
@@ -121,10 +127,10 @@ export default function ForecastPage({ onSourceChange }) {
           </button>
         </div>
 
-        <div className="toolbar" style={{ justifyContent: "space-between", fontSize: "0.82rem" }}>
-          <div className="toolbar" style={{ gap: "16px" }}>
+        <div className="chart-subbar" style={{ marginBottom: 0, fontSize: "0.82rem" }}>
+          <div className="toolbar">
             <strong style={{ color: "#133a2b" }}>Chart Layers:</strong>
-            <label className="control-inline" style={{ cursor: "pointer", fontWeight: 500 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
               <input
                 type="checkbox"
                 checked={showBand}
@@ -132,7 +138,7 @@ export default function ForecastPage({ onSourceChange }) {
               />
               <span>90% Uncertainty Band</span>
             </label>
-            <label className="control-inline" style={{ cursor: "pointer", fontWeight: 500 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
               <input
                 type="checkbox"
                 checked={showWeather}
@@ -140,7 +146,7 @@ export default function ForecastPage({ onSourceChange }) {
               />
               <span>Outdoor Temp Overlay</span>
             </label>
-            <label className="control-inline" style={{ cursor: "pointer", fontWeight: 500 }}>
+            <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
               <input
                 type="checkbox"
                 checked={showBaseline}
@@ -149,14 +155,14 @@ export default function ForecastPage({ onSourceChange }) {
               <span>Baseline (if emitted)</span>
             </label>
           </div>
-          {forecast?.message && <span className="card-desc">{forecast.message}</span>}
+          <span className="card-desc">{forecast?.message}</span>
         </div>
       </div>
 
-      <div className="grid-kpi-3">
+      <div className="grid-3">
         <KpiCard
           label="Peak Predicted Load"
-          value={peakPoint ? `${peakPoint.predicted_kwh.toFixed(2)} kWh` : "—"}
+          value={peakPoint ? `${peakPoint.predicted_kwh.toFixed(2)} kWh` : "Unavailable"}
           subtitle={
             peakPoint
               ? `At ${peakPoint.timestamp.slice(0, 16).replace("T", " ")} IST`
@@ -167,7 +173,7 @@ export default function ForecastPage({ onSourceChange }) {
         />
         <KpiCard
           label={`Total Horizon Forecast (${horizonHours}h)`}
-          value={`${totalPredicted.toFixed(1)} kWh`}
+          value={points.length ? `${totalPredicted.toFixed(1)} kWh` : "Unavailable"}
           subtitle={
             selectedRoomId === "ALL"
               ? `Aggregated across ${forecast?.total_raw_points ?? points.length} room-slots`
@@ -180,12 +186,12 @@ export default function ForecastPage({ onSourceChange }) {
           label="Live Bengaluru Weather"
           value={
             weather?.outdoor_temperature_c !== null && weather?.outdoor_temperature_c !== undefined
-              ? `${Number(weather.outdoor_temperature_c).toFixed(1)}°C`
+              ? `${weather.outdoor_temperature_c}°C`
               : "Unavailable"
           }
           subtitle={
             weather?.humidity_percent !== null && weather?.humidity_percent !== undefined
-              ? `${Math.round(weather.humidity_percent)}% RH · Open-Meteo`
+              ? `${weather.humidity_percent}% RH · ${weather.data_status === "placeholder" ? "Illustrative offline mock" : "Open-Meteo"}`
               : "Open-Meteo weather context"
           }
           icon={ThermometerSun}
@@ -200,18 +206,26 @@ export default function ForecastPage({ onSourceChange }) {
               LightGBM Normal Demand Forecast ({horizonHours}-Hour Horizon)
             </h2>
             <p className="card-desc">
-              {selectedRoomId === "ALL"
-                ? "Summed across all campus rooms per 30-minute timestamp."
-                : `30-minute predictions for room ${selectedRoomId}.`}
+              {points.length
+                ? selectedRoomId === "ALL"
+                  ? "Summed across all campus rooms per 30-minute timestamp."
+                  : `30-minute predictions for room ${selectedRoomId}.`
+                : forecast?.message || "No forecast points are available for this selection."}
             </p>
           </div>
         </div>
-        <ForecastChart
-          points={points}
-          showWeather={showWeather}
-          showBand={showBand}
-          showBaseline={showBaseline}
-        />
+        {points.length ? (
+          <ForecastChart
+            points={points}
+            showWeather={showWeather}
+            showBand={showBand}
+            showBaseline={showBaseline}
+          />
+        ) : (
+          <p className="card-desc" role="status">
+            {forecast?.message || "No forecast points are available for this selection."}
+          </p>
+        )}
       </div>
     </>
   );

@@ -14,6 +14,14 @@ uvicorn app.main:app --reload
 
 Swagger UI is available at `/docs`; OpenAPI JSON is at `/openapi.json`.
 
+For a hosted deployment, configure the service root directory as `backend/`, install
+`requirements.txt`, and use `python run.py` as the start command. The launcher binds
+to `0.0.0.0` and uses the platform-provided `PORT` (falling back to `8000` for
+local use). Set `CORS_ORIGINS` in the backend host to a JSON array containing the
+exact deployed frontend origin(s). Set `VITE_API_BASE_URL` in the frontend host
+to the backend's public origin before building the frontend; the Vite `/api` proxy
+is development-only and is not included in production builds.
+
 ## Dataset and model artifacts
 
 The bundled `data/campus_dataset_merged.csv.gz` contains simulated energy estimates, not actual meter readings. Campus overview and room endpoints aggregate the dataset. The two historical periods stay separate. Weather uses Open-Meteo; LightGBM forecasts `normal_energy_kwh`; Isolation Forest classifies unusual energy records; SHAP provides explanations for LightGBM predictions; model metrics use chronological held-out data. These endpoints keep simulated-energy labeling.
@@ -55,3 +63,24 @@ The current source dataset has some occupied intervals whose indoor temperatures
 ```powershell
 py -m pytest
 ```
+
+## Selected Person 3 model integration
+The default provider is `ML_MODEL_SOURCE=person3` and uses the saved artifacts in
+`../ml/models/` through `ml.inference`. The older backend model bundle is retained
+as an explicit alternative via `ML_MODEL_SOURCE=backend`. Neither provider trains
+at startup. Missing selected artifacts fail explicitly; there is no silent model switch.
+Use a single Python environment containing both ML and backend dependencies.
+From the repository root:
+
+```powershell
+.\ml\.venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+cd backend
+..\ml\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+```
+
+Forecast responses keep per-room points and add optional `campus_forecasts`,
+with independently calibrated campus bounds. The frontend must not sum room
+uncertainty bounds as though they were 90% campus bounds. Future inputs reuse
+the latest matching weekday timetable, with explicitly disclosed historical
+template weather for missing Open-Meteo slots. Anomaly results use the selected
+combined detector; residual excess is not asserted as verified avoidable energy.

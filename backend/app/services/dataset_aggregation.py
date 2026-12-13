@@ -137,11 +137,33 @@ def build_dataset_snapshot(records: Iterable[CampusDatasetRecord]) -> DatasetSna
     for record in records:
         period = period_key(record)
         day = record.timestamp.date()
-        snapshot.periods.setdefault(period, EnergyAggregate()).add(record)
-        snapshot.building_energy.setdefault((period, record.building_id), EnergyAggregate()).add(record)
-        snapshot.room_energy.setdefault((period, record.room_id), EnergyAggregate()).add(record)
-        snapshot.daily_energy.setdefault((period, day), EnergyAggregate()).add(record)
-        snapshot.occupancy.setdefault(period, OccupancyAggregate()).add(record)
+        period_total = snapshot.periods.get(period)
+        if period_total is None:
+            period_total = snapshot.periods[period] = EnergyAggregate()
+        period_total.add(record)
+
+        building_key = (period, record.building_id)
+        building_total = snapshot.building_energy.get(building_key)
+        if building_total is None:
+            building_total = snapshot.building_energy[building_key] = EnergyAggregate()
+        building_total.add(record)
+
+        room_key = (period, record.room_id)
+        room_total = snapshot.room_energy.get(room_key)
+        if room_total is None:
+            room_total = snapshot.room_energy[room_key] = EnergyAggregate()
+        room_total.add(record)
+
+        daily_key = (period, day)
+        daily_total = snapshot.daily_energy.get(daily_key)
+        if daily_total is None:
+            daily_total = snapshot.daily_energy[daily_key] = EnergyAggregate()
+        daily_total.add(record)
+
+        occupancy_total = snapshot.occupancy.get(period)
+        if occupancy_total is None:
+            occupancy_total = snapshot.occupancy[period] = OccupancyAggregate()
+        occupancy_total.add(record)
         profile = snapshot.room_profiles.get(record.room_id)
         if profile is None:
             profile = RoomAggregate(room_id=record.room_id, building_id=record.building_id)

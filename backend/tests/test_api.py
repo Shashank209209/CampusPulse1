@@ -110,7 +110,15 @@ def test_unknown_explanation_id_returns_not_found(client):
     assert response.json() == {"error": {"code": "not_found", "message": "Explanation was not found."}}
 
 
-@pytest.mark.parametrize("origin", ["http://localhost:3000", "http://127.0.0.1:3000"])
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+)
 def test_cors_allows_configured_local_frontend(client, origin):
     response = client.options(
         "/api/campus/overview",

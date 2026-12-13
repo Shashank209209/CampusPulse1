@@ -1,47 +1,12 @@
 import axios from "axios";
 
-function normalizeBaseUrl(raw = "") {
-  const trimmed = String(raw).trim().replace(/\/+$/, "");
-  if (!trimmed) return "";
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/")) return trimmed;
-  return /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(trimmed)
-    ? `http://${trimmed}`
-    : `https://${trimmed}`;
-}
-
-const baseURL = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL ?? "");
+const baseURL = import.meta.env.VITE_API_BASE_URL ?? "";
 const allowMockFallback = import.meta.env.VITE_USE_MOCK_FALLBACK !== "false";
-
-export function resolveApiUrl(path = "") {
-  if (!path) return "";
-  if (/^https?:\/\//i.test(path)) return path;
-  const trimmedBase = String(baseURL).replace(/\/+$/, "");
-  if (!trimmedBase) return path;
-  return `${trimmedBase}${path.startsWith("/") ? path : `/${path}`}`;
-}
-
-function isLocalHostname() {
-  if (typeof window === "undefined") return true;
-  const host = window.location.hostname;
-  return host === "localhost" || host === "127.0.0.1" || host === "::1";
-}
-
-export function getVtuPortalUrl() {
-  const configured = normalizeBaseUrl(import.meta.env.VITE_VTU_PORTAL_URL ?? "");
-  if (configured) return configured;
-  return isLocalHostname() ? "http://localhost:5174" : "/vtu/";
-}
-
-export function getMainPortalUrl() {
-  const configured = normalizeBaseUrl(import.meta.env.VITE_MAIN_APP_URL ?? "");
-  if (configured) return configured;
-  return isLocalHostname() ? "http://localhost:5173" : "/";
-}
 
 export const apiClient = axios.create({
   baseURL,
-  // Cold anomaly scans can take >60s on constrained cloud instances; keep generous headroom.
-  timeout: 120000,
+  // The initial campus summary can take tens of seconds while the CSV is aggregated.
+  timeout: 60000,
   headers: {
     Accept: "application/json",
     "Content-Type": "application/json",
@@ -69,8 +34,12 @@ export function extractErrorMessage(err) {
 }
 
 function isBackendUnreachable(err) {
-  // Network error, static SPA HTML fallback on unmounted /api, proxy 502/504, or timeout
-  if (err?.isUnreachable || !err?.response) return true;
+  // Timeouts can mean a valid cold dataset request is still running; do not mask them with mock data.
+  if (err?.code === "ECONNABORTED" || err?.code === "ETIMEDOUT" || err?.code === "ERR_CANCELED") {
+    return false;
+  }
+  // Network error or proxy 502/504 when backend isn't running.
+  if (!err?.response) return true;
   return err.response.status === 502 || err.response.status === 504;
 }
 
@@ -90,12 +59,6 @@ export async function requestWithAdapter(
   try {
     const response = await apiCall();
     const payload = response?.data;
-    const contentType = String(response?.headers?.["content-type"] || "");
-    if (typeof payload === "string" || contentType.includes("text/html")) {
-      const htmlErr = new Error("Backend API is not mounted on this static host.");
-      htmlErr.isUnreachable = true;
-      throw htmlErr;
-    }
     return {
       data: adapter ? adapter(payload) : payload,
       source: "live",

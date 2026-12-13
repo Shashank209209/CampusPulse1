@@ -1,0 +1,14 @@
+{
+  "features": [
+    "observed_energy_kwh",
+    "predicted_energy_kwh",
+    "residual",
+    "actual_occupancy",
+    "class_scheduled",
+    "ac_runtime_minutes",
+    "computer_runtime_minutes",
+    "outdoor_temperature_c",
+    "hour"
+  ],
+  "preprocessing": "numeric, no scaling"
+}

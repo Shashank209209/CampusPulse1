@@ -119,7 +119,7 @@ An infeasible result retains the existing schema and can be shown directly by th
 
 The bundled dataset has occupied intervals with indoor temperatures below some configured comfort minima. Since the thermal model only represents AC cooling, optimization can correctly return infeasible. Do not relax constraints in the UI or interpret infeasible as an empty successful plan.
 
-Cold dataset-backed requests that build the campus summary or scan model inputs can take tens of seconds on a developer machine. Repeated summaries, forecasts, anomalies, and identical proven-optimal or infeasible optimization requests are cached in process and are much faster. Show a loading state for the first request; the cache is per process and is cleared on backend restart.
+Cold dataset-backed requests are CPU-intensive on a developer machine. In Phase 7 Windows runs, the first campus overview took 43–46 seconds and full-campus anomaly scans took 75–153 seconds; warm overview and anomaly requests took about 0.01 and 3.1–3.4 seconds. The anomaly page allows up to four minutes for the first result and shares identical in-flight GETs. Completed summaries, forecasts, anomalies, and identical proven-optimal or infeasible optimization requests are cached in process; the cache is cleared on backend restart. Keep the loading state visible during the first scan.
 
 ## Errors
 
@@ -133,7 +133,7 @@ Catch errors around calls and use `error.status` / `error.code`; validation mess
 
 ## CORS
 
-The default allowed frontend origins are `http://localhost:3000` and `http://127.0.0.1:3000`. They are set in `.env.example`. To allow a different local origin, set `CORS_ORIGINS` in `.env` as a JSON array, for example:
+The default allowed frontend origins include the Vite dev server (`http://localhost:5173` and `http://127.0.0.1:5173`) and common port 3000 origins. They are set in `.env.example`. To allow a different local origin, set `CORS_ORIGINS` in `.env` as a JSON array, for example:
 
 ```dotenv
 CORS_ORIGINS='["http://localhost:3000","http://127.0.0.1:3000","http://localhost:5173"]'

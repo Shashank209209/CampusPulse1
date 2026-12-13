@@ -1,4 +1,4 @@
-# CampusPulse ML (Person 3)
+# CampusPulse ML 
 Read-only input: data/campus_dataset_merged.csv.gz. Two 90-day simulated datasets (2025 and 2026), not continuous real meter history. The equipment configurations differ. Use actual future room inventory, timetable and weather for inference. No actual future occupancy or runtime belongs in forecasting.
 ## Setup (Python 3.12 or 3.13 recommended)
 From repository root:
@@ -24,9 +24,19 @@ The second synthetic evaluation uses a locked seed and writes only the evaluatio
 For inference-only installation, use the tested Python 3.14.3 environment and
 `requirements-tested.txt` with saved artifacts; do not retrain at backend startup.
 
-## Challenger retraining (December 11)
+## Challenger retraining 
 Run from the repository root: `ml\.venv\Scripts\python.exe -B -m ml.retrain_challenger`.
 This trains both estimators against a new synthetic augmentation protocol and stores experimental binaries in ignored `ml/cache/retraining_challenger/`. The report `ml/reports/retraining_comparison.json` records historical and new locked synthetic evaluations. The candidate improved forecast MAE and synthetic F1, but reduced historical F1 and unusual-consumption recall. The original deployed bundle remains unchanged.
+
+## Robust multi-seed simulation profile
+The robust challenger trains across three additional simulator seeds, omits room ID (the simulator changes equipment inventory while reusing room IDs), calibrates anomaly thresholds on historical plus three simulator validation seeds, and evaluates against three locked simulator seeds. Reproduce it with:
+
+```powershell
+ml\.venv\Scripts\python.exe -B -m ml.robust_challenger
+ml\.venv\Scripts\python.exe -B -m ml.publish_robust_profile
+```
+
+This creates `ml/models/robust_candidate/` and profile-specific reports under `ml/reports/robust_candidate/`. The current production profile remains the default. To try the candidate in the backend, set `CAMPUSPULSE_ML_PROFILE=robust_candidate` before starting the backend; restart the process after changing it. In PowerShell: `$env:CAMPUSPULSE_ML_PROFILE = 'robust_candidate'`. Use `production` to return to the baseline. Metrics and SHAP importance follow the selected profile. The candidate passed the documented locked synthetic gates, but all scenarios still use the same simulator family; real-campus data and ASHRAE evaluation remain necessary before changing the production default.
 
 ## Interactive ML testing (Windows PowerShell)
 

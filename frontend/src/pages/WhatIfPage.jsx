@@ -70,9 +70,9 @@ export default function WhatIfPage({ onSourceChange }) {
   const [useOperatingHours, setUseOperatingHours] = useState(false);
   const [operatingHours, setOperatingHours] = useState(8);
 
-  const [includeFactors, setIncludeFactors] = useState(true);
-  const [tariff, setTariff] = useState(8.0);
-  const [emissionFactor, setEmissionFactor] = useState(0.72);
+  const [includeFactors, setIncludeFactors] = useState(false);
+  const [tariff, setTariff] = useState("");
+  const [emissionFactor, setEmissionFactor] = useState("");
 
   const [pinnedBaseline, setPinnedBaseline] = useState(null);
   const [simResult, setSimResult] = useState(null);
@@ -112,8 +112,8 @@ export default function WhatIfPage({ onSourceChange }) {
       if (roomId !== "ALL") parameters.room_id = roomId;
       if (useOperatingHours) parameters.operating_hours = Number(operatingHours);
       if (includeFactors) {
-        parameters.tariff_inr_per_kwh = Number(tariff);
-        parameters.emission_factor_kg_per_kwh = Number(emissionFactor);
+        if (tariff !== "") parameters.tariff_inr_per_kwh = Number(tariff);
+        if (emissionFactor !== "") parameters.emission_factor_kg_per_kwh = Number(emissionFactor);
       }
 
       const simRes = await postSimulate({
@@ -131,8 +131,14 @@ export default function WhatIfPage({ onSourceChange }) {
         const saved = simRes.data?.energy_saved_kwh ?? 0;
         setSavings({
           energy_saved_kwh: saved,
-          money_saved: includeFactors ? Number((saved * tariff).toFixed(2)) : null,
-          co2_avoided_kg: includeFactors ? Number((saved * emissionFactor).toFixed(2)) : null,
+          money_saved:
+            includeFactors && tariff !== ""
+              ? Number((saved * Number(tariff)).toFixed(2))
+              : null,
+          co2_avoided_kg:
+            includeFactors && emissionFactor !== ""
+              ? Number((saved * Number(emissionFactor)).toFixed(2))
+              : null,
           savings_percentage: simRes.data?.savings_percentage,
         });
       }
@@ -174,11 +180,11 @@ export default function WhatIfPage({ onSourceChange }) {
         <ErrorBanner message={warning} variant="warn" onRetry={runSimulation} />
       )}
 
-      <div className="card card-compact">
+      <div className="card">
         <div className="toolbar" style={{ justifyContent: "space-between" }}>
           <div className="toolbar">
-            <span style={{ fontWeight: 700, fontSize: "0.84rem", color: "#133a2b" }}>
-              Presets:
+            <span style={{ fontWeight: 700, fontSize: "0.86rem", color: "#133a2b" }}>
+              Scenario Presets:
             </span>
             {PRESETS.map((preset) => (
               <button
@@ -197,15 +203,17 @@ export default function WhatIfPage({ onSourceChange }) {
               <button
                 type="button"
                 className="btn-sih-navy"
+                style={{ padding: "7px 14px", fontSize: "0.8rem" }}
                 onClick={() => setPinnedBaseline(simResult)}
               >
                 <Pin size={14} />
-                <span>{pinnedBaseline ? "Update Pinned" : "Pin Baseline"}</span>
+                <span>{pinnedBaseline ? "Update Pinned" : "Pin for Comparison"}</span>
               </button>
             )}
             <button
               type="button"
               className="btn-sih-pill"
+              style={{ padding: "7px 14px", fontSize: "0.8rem" }}
               onClick={() => {
                 setRoomId("ALL");
                 setDayOffset(0);
@@ -220,21 +228,22 @@ export default function WhatIfPage({ onSourceChange }) {
         </div>
       </div>
 
-      <div className="whatif-grid">
+      <div className="grid-2">
         <div className="card">
           <div className="card-header">
             <div>
-              <h2 className="card-title">What-If Parameters</h2>
+              <h2 className="card-title">Dataset-Backed What-If Parameters</h2>
               <p className="card-desc">
-                Simulates dataset equipment ratings, runtimes &amp; thermal parameters.
+                Calls POST /api/simulate using actual dataset equipment watts, runtimes & thermal
+                parameters.
               </p>
             </div>
-            <SlidersHorizontal size={17} color="#16a34a" />
+            <SlidersHorizontal size={18} color="#16a34a" />
           </div>
 
-          <div className="grid-2" style={{ gap: "12px", marginBottom: "14px" }}>
-            <label className="control-field">
-              <span>Campus Scope</span>
+          <div className="toolbar" style={{ marginBottom: "12px" }}>
+            <label>
+              <span className="card-desc" style={{ marginRight: "6px" }}>Scope:</span>
               <select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
                 <option value="ALL">Entire Campus (All Rooms)</option>
                 {rooms.map((r) => (
@@ -245,14 +254,15 @@ export default function WhatIfPage({ onSourceChange }) {
               </select>
             </label>
 
-            <label className="control-field">
-              <span>Day Offset (0–60)</span>
+            <label>
+              <span className="card-desc" style={{ marginRight: "6px" }}>Day Offset:</span>
               <input
                 type="number"
                 min="0"
                 max="60"
                 value={dayOffset}
                 onChange={(e) => setDayOffset(Math.max(0, Math.min(60, Number(e.target.value))))}
+                style={{ width: "74px" }}
               />
             </label>
           </div>
@@ -341,7 +351,7 @@ export default function WhatIfPage({ onSourceChange }) {
 
           <div className="slider-row">
             <div className="slider-label">
-              <label className="control-inline" style={{ cursor: "pointer" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
                 <input
                   type="checkbox"
                   checked={useOperatingHours}
@@ -365,40 +375,46 @@ export default function WhatIfPage({ onSourceChange }) {
             )}
           </div>
 
-          <div className="slider-row">
+          <div className="slider-row" style={{ marginBottom: 0 }}>
             <div className="slider-label">
-              <label className="control-inline" style={{ cursor: "pointer" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "8px", cursor: "pointer" }}>
                 <input
                   type="checkbox"
                   checked={includeFactors}
                   onChange={(e) => setIncludeFactors(e.target.checked)}
                 />
-                <span>Apply Tariff &amp; Grid Factor</span>
+                <span>Apply Scenario Tariff & Grid Factor</span>
               </label>
-              <span className="mono" style={{ fontSize: "0.76rem" }}>
-                {includeFactors ? `₹${tariff}/kWh · ${emissionFactor} kg CO₂` : "Null (Unset)"}
+              <span className="mono" style={{ fontSize: "0.78rem" }}>
+                {includeFactors
+                  ? `${tariff === "" ? "No tariff override" : `₹${tariff}/kWh`} · ${
+                      emissionFactor === "" ? "No grid factor override" : `${emissionFactor} kg CO₂/kWh`
+                    }`
+                  : "Use backend configuration; otherwise null"}
               </span>
             </div>
             {includeFactors && (
-              <div className="grid-2" style={{ gap: "10px", marginTop: "4px" }}>
-                <label className="control-field">
-                  <span>Tariff (₹/kWh)</span>
+              <div className="grid-2" style={{ gap: "10px", marginTop: "6px" }}>
+                <label style={{ fontSize: "0.78rem" }}>
+                  Tariff (₹/kWh):
                   <input
                     type="number"
-                    step="0.5"
-                    min="1"
+                    step="0.01"
+                    min="0"
                     value={tariff}
-                    onChange={(e) => setTariff(Number(e.target.value))}
+                    onChange={(e) => setTariff(e.target.value)}
+                    style={{ width: "100%", marginTop: "4px" }}
                   />
                 </label>
-                <label className="control-field">
-                  <span>Grid CO₂ (kg/kWh)</span>
+                <label style={{ fontSize: "0.78rem" }}>
+                  Grid CO₂ (kg/kWh):
                   <input
                     type="number"
-                    step="0.02"
-                    min="0.1"
+                    step="0.01"
+                    min="0"
                     value={emissionFactor}
-                    onChange={(e) => setEmissionFactor(Number(e.target.value))}
+                    onChange={(e) => setEmissionFactor(e.target.value)}
+                    style={{ width: "100%", marginTop: "4px" }}
                   />
                 </label>
               </div>
@@ -406,28 +422,28 @@ export default function WhatIfPage({ onSourceChange }) {
           </div>
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           {deltaVsPinned !== null && (
             <div
-              className="sub-tile"
               style={{
-                borderColor: "#4ade80",
-                background: "#ecfdf5",
-                fontSize: "0.84rem",
+                padding: "12px 16px",
+                borderRadius: "12px",
+                background: "#eaf7f0",
+                border: "1px solid #4ade80",
+                fontSize: "0.85rem",
                 display: "flex",
                 justifyContent: "space-between",
-                alignItems: "center",
                 flexWrap: "wrap",
                 gap: "8px",
               }}
             >
               <span>
                 <strong>Pinned Baseline Saved:</strong>{" "}
-                <span className="mono">{pinnedBaseline.energy_saved_kwh ?? 0} kWh/day</span>
+                {pinnedBaseline.energy_saved_kwh ?? 0} kWh/day
               </span>
               <span>
                 <strong>Delta vs Pinned:</strong>{" "}
-                <span className="badge badge-ok mono">
+                <span className="badge badge-ok">
                   {deltaVsPinned >= 0 ? `+${deltaVsPinned}` : deltaVsPinned} kWh/day
                 </span>
               </span>
@@ -461,7 +477,7 @@ export default function WhatIfPage({ onSourceChange }) {
                     tone={(simResult.energy_saved_kwh ?? 0) >= 0 ? "teal" : "amber"}
                   />
                   <KpiCard
-                    label="Change vs Baseline"
+                    label="Energy Change vs Baseline"
                     value={
                       simResult.savings_percentage !== null &&
                       simResult.savings_percentage !== undefined
@@ -470,7 +486,7 @@ export default function WhatIfPage({ onSourceChange }) {
                           : `+${Math.abs(simResult.savings_percentage)}%`
                         : "—"
                     }
-                    subtitle={`Scenario: ${simResult.scenario_id || "—"}`}
+                    subtitle={`Scenario ID: ${simResult.scenario_id || "—"}`}
                     icon={SlidersHorizontal}
                     tone="blue"
                   />
@@ -481,7 +497,7 @@ export default function WhatIfPage({ onSourceChange }) {
                         ? `₹${Number(savings.money_saved).toLocaleString()}`
                         : "Not Configured"
                     }
-                    subtitle="Scenario financial impact"
+                    subtitle="From /api/savings?period=latest_scenario"
                     icon={IndianRupee}
                     tone="teal"
                   />
@@ -492,7 +508,7 @@ export default function WhatIfPage({ onSourceChange }) {
                         ? `${Number(savings.co2_avoided_kg).toLocaleString()} kg`
                         : "Not Configured"
                     }
-                    subtitle="Calculated from grid factor"
+                    subtitle="Calculated from configured grid factor"
                     icon={Leaf}
                     tone="green"
                   />
@@ -529,25 +545,24 @@ export default function WhatIfPage({ onSourceChange }) {
                           ).toFixed(1)} kWh`,
                         ],
                         textposition: "outside",
-                        cliponaxis: false,
                         marker: {
                           color: [
                             "#64748b",
                             "#0d9488",
-                            (simResult.energy_saved_kwh ?? 0) >= 0 ? "#16a34a" : "#f59e0b",
+                            (simResult.energy_saved_kwh ?? 0) >= 0 ? "#22c55e" : "#f59e0b",
                           ],
                         },
                       },
                     ]}
                     layout={{
                       ...BASE_PLOT_LAYOUT,
-                      height: 300,
-                      margin: { t: 34, r: 24, b: 48, l: 60 },
-                      yaxis: { title: "Daily Energy (kWh)", gridcolor: "#e2f0e8", rangemode: "tozero" },
+                      height: 290,
+                      margin: { t: 24, r: 24, b: 48, l: 60 },
+                      yaxis: { title: "Daily Energy (kWh)", gridcolor: "#dcece3" },
                     }}
                     config={BASE_PLOT_CONFIG}
                     useResizeHandler
-                    style={{ width: "100%", height: "300px" }}
+                    style={{ width: "100%", height: "290px" }}
                   />
                 </div>
               </>

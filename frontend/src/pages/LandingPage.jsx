@@ -1,12 +1,14 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   Brain,
   Building2,
+  CalendarClock,
   CheckCircle2,
   Search,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Zap,
 } from "lucide-react";
@@ -17,17 +19,18 @@ import {
   getRooms,
   getSavings,
 } from "../api/endpoints";
+import ErrorBanner from "../components/common/ErrorBanner";
 
 const PIPELINE_STAGES = [
   {
     id: "simulate",
     step: "01",
     title: "Virtual Campus Twin",
-    tech: "Python · Open-Meteo · 50 Rooms",
+    tech: "Python · Open-Meteo · Campus Rooms",
     route: "/rooms",
     cta: "Open Room Monitoring",
     summary:
-      "Aggregates room-level simulated consumption across 3 buildings and 50 virtual rooms using equipment counts, capacities, timetables, and Bengaluru Open-Meteo weather.",
+      "Aggregates room-level simulated consumption across campus buildings using equipment counts, capacities, timetables, and Bengaluru Open-Meteo weather.",
     bullets: [
       "30-min interval dataset bundled in backend/data/campus_dataset_merged.csv.gz",
       "Hourly Open-Meteo weather aligned to Asia/Kolkata timestamps",
@@ -45,8 +48,8 @@ const PIPELINE_STAGES = [
       "Forecasts normal_energy_kwh per room across configurable horizons (24h–720h) from timetable, room equipment, calendar, and weather features.",
     bullets: [
       "Chronological held-out evaluation (MAE, RMSE, WAPE, R²)",
-      "Weather-aware future slots with graceful fallback beyond weather window",
-      "Live campus aggregation across all 50 rooms or single-room drilldown",
+      "Weather-aware future slots with graceful handling if forecast horizon exceeds weather window",
+      "Live campus aggregation or single-room drilldown",
     ],
   },
   {
@@ -59,7 +62,7 @@ const PIPELINE_STAGES = [
     summary:
       "Classifies unusual records using trained Isolation Forest models and pairs anomaly scores with observed vs. expected dataset energy evidence.",
     bullets: [
-      "Computes per-record anomaly scores and surfaces evaluation labels separately",
+      "Computes per-record anomaly scores and surfaces ground-truth evaluation labels separately",
       "Caches explanation inputs for instant TreeExplainer SHAP inspection",
       "Avoids causal fault claims without device-level sub-metering",
     ],
@@ -72,7 +75,7 @@ const PIPELINE_STAGES = [
     route: "/optimization",
     cta: "Open Schedule Optimizer",
     summary:
-      "Computes optimal 30-minute equipment ON/OFF schedules per room under energy, cost, or carbon objectives while respecting class schedules and thermal limits.",
+      "Computes optimal 30-minute equipment ON/OFF schedules per room under energy, cost, or carbon objectives while strictly respecting class schedules and thermal limits.",
     bullets: [
       "Protects class-essential loads (fans, lights, lab computers, classroom projectors)",
       "Transparently reports optimal, feasible, or infeasible status without relaxing rules",
@@ -87,7 +90,7 @@ const PIPELINE_STAGES = [
     route: "/what-if",
     cta: "Launch What-If Twin",
     summary:
-      "Runs dataset-backed what-if simulations across occupancy, operating hours, outdoor temp offsets, and AC/equipment modes with SHAP model explainability.",
+      "Runs dataset-backed what-if simulations across occupancy, operating hours, outdoor temp offsets, and AC/equipment scheduling modes with SHAP model explainability.",
     bullets: [
       "SHAP explains LightGBM normal-energy predictions per incident or forecast",
       "Configurable tariff (₹/kWh) and emission factor (kg CO₂/kWh)",
@@ -108,25 +111,67 @@ export default function LandingPage({ onSourceChange }) {
   const [incidents, setIncidents] = useState([]);
   const [savings, setSavings] = useState(null);
   const [metrics, setMetrics] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState(null);
+  const [summarySource, setSummarySource] = useState(null);
+  const [anomaliesLoading, setAnomaliesLoading] = useState(true);
+  const [anomaliesError, setAnomaliesError] = useState(null);
+
+  const loadSummary = useCallback(async () => {
+    setSummaryLoading(true);
+    setSummaryError(null);
+    const requests = [
+      getCampusOverview().then((res) => {
+        setOverview(res.data);
+        setSummarySource(res.source);
+        onSourceChange?.(res.source);
+      }),
+      getRooms().then((res) => {
+        setRooms(res.data?.rooms || []);
+        setSummarySource(res.source);
+        onSourceChange?.(res.source);
+      }),
+      getSavings({ period: "week" }).then((res) => {
+        setSavings(res.data);
+        setSummarySource(res.source);
+        onSourceChange?.(res.source);
+      }),
+      getModelMetrics().then((res) => {
+        setMetrics(res.data);
+        setSummarySource(res.source);
+        onSourceChange?.(res.source);
+      }),
+    ];
+    const results = await Promise.allSettled(requests);
+    const errors = results
+      .filter((result) => result.status === "rejected")
+      .map((result) => result.reason?.message || "Unable to load a campus summary service.");
+    setSummaryError(errors.length ? [...new Set(errors)].join("; ") : null);
+    setSummaryLoading(false);
+  }, [onSourceChange]);
+
+  const loadAnomalies = useCallback(async () => {
+    setAnomaliesLoading(true);
+    setAnomaliesError(null);
+    try {
+      const res = await getAnomalies();
+      setIncidents(res.data?.incidents || []);
+      setSummarySource((source) => source || res.source);
+      onSourceChange?.(res.source);
+    } catch (err) {
+      setAnomaliesError(err.message || "Unable to load anomaly records.");
+    } finally {
+      setAnomaliesLoading(false);
+    }
+  }, [onSourceChange]);
 
   useEffect(() => {
-    Promise.all([
-      getCampusOverview(),
-      getRooms(),
-      getAnomalies(),
-      getSavings({ period: "week" }),
-      getModelMetrics(),
-    ])
-      .then(([ovRes, rmRes, anomRes, savRes, metRes]) => {
-        setOverview(ovRes.data);
-        setRooms(rmRes.data?.rooms || []);
-        setIncidents(anomRes.data?.incidents || []);
-        setSavings(savRes.data);
-        setMetrics(metRes.data);
-        onSourceChange?.(ovRes.source);
-      })
-      .catch(() => {});
-  }, [onSourceChange]);
+    loadSummary();
+  }, [loadSummary]);
+
+  useEffect(() => {
+    loadAnomalies();
+  }, [loadAnomalies]);
 
   const buildings = useMemo(() => {
     const map = new Map();
@@ -139,9 +184,10 @@ export default function LandingPage({ onSourceChange }) {
       }
       map.set(bId, cur);
     });
-    return Array.from(map.values())
-      .map((b) => ({ ...b, observed_kwh: Number(b.observed_kwh.toFixed(1)) }))
-      .sort((a, b) => a.building_id.localeCompare(b.building_id));
+    return Array.from(map.values()).map((b) => ({
+      ...b,
+      observed_kwh: Number(b.observed_kwh.toFixed(1)),
+    }));
   }, [rooms]);
 
   const activeBuilding =
@@ -167,25 +213,26 @@ export default function LandingPage({ onSourceChange }) {
           (inc.evidence_text || []).some((e) => e.toLowerCase().includes(q));
         return matchCat && matchQ;
       })
-      .slice(0, 8);
+      .slice(0, 12);
   }, [incidents, roomTypeFilter, searchQuery]);
 
   return (
     <>
+      <ErrorBanner message={summaryError} onRetry={loadSummary} />
       <section className="landing-hero">
         <div className="hero-grid">
           <div>
             <div className="hero-kicker">
-              <Sparkles size={13} />
+              <Sparkles size={14} />
               <span>CODERED’26 · Team GLITCH · Track 5 PS9</span>
             </div>
             <h2 className="hero-title">
-              Smart Campus Energy Intelligence: <span>Forecast, Detect &amp; Optimize</span>
+              Smart Campus Energy Intelligence: <span>Forecast, Detect & Optimize</span>
             </h2>
             <p className="hero-lead">
               CampusPulse turns campus timetables, room equipment inventories, and Bengaluru
-              Open-Meteo weather into a closed-loop digital twin—pinpointing unusual energy draw
-              while respecting academic schedules and comfort limits.
+              Open-Meteo weather into an interactive closed-loop digital twin—pinpointing unusual
+              energy draw while respecting academic schedules and comfort rules.
             </p>
 
             <div className="hero-actions">
@@ -194,9 +241,9 @@ export default function LandingPage({ onSourceChange }) {
                 className="btn-sih-primary"
                 onClick={() => navigate("/overview")}
               >
-                <Zap size={16} />
+                <Zap size={17} />
                 <span>Launch Campus Dashboard</span>
-                <ArrowRight size={15} />
+                <ArrowRight size={16} />
               </button>
 
               <button
@@ -204,8 +251,26 @@ export default function LandingPage({ onSourceChange }) {
                 className="btn-sih-pill"
                 onClick={() => navigate("/campus-3d")}
               >
-                <Building2 size={15} />
+                <Building2 size={16} />
                 <span>Explore 3D Campus</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-sih-pill"
+                onClick={() => navigate("/what-if")}
+              >
+                <SlidersHorizontal size={16} />
+                <span>Try What-If Twin</span>
+              </button>
+
+              <button
+                type="button"
+                className="btn-sih-navy"
+                onClick={() => navigate("/optimization")}
+              >
+                <CalendarClock size={16} />
+                <span>View Schedule Optimizer</span>
               </button>
             </div>
           </div>
@@ -221,26 +286,36 @@ export default function LandingPage({ onSourceChange }) {
               }}
             >
               <div>
-                <div style={{ fontSize: "1rem", fontWeight: 700, color: "#133a2b" }}>
+                <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#133a2b" }}>
                   Virtual Campus Snapshot
                 </div>
-                <div className="card-desc">Simulated Dataset &amp; ML Artifact Metrics</div>
+                <div style={{ fontSize: "0.76rem", color: "#557869" }}>
+                  {summarySource === "mock"
+                    ? "Illustrative Offline Mock Data"
+                    : summarySource === "live"
+                      ? "Simulated Dataset & ML Artifact Metrics"
+                      : summaryLoading
+                        ? "Loading campus summary…"
+                        : "Campus summary unavailable"}
+                </div>
               </div>
               <span className="sih-ribbon">Closed-Loop AI</span>
             </div>
 
             <div className="sih-stat-grid">
               <div className="sih-stat-cell">
-                <div className="sih-stat-num">{overview?.total_rooms ?? 50}</div>
+                <div className="sih-stat-num">
+                  {overview?.total_rooms ?? (summaryLoading ? "Loading…" : "Unavailable")}
+                </div>
                 <div className="sih-stat-label">
-                  Rooms across {overview?.total_buildings ?? 3} Buildings
+                  Rooms across {overview?.total_buildings ?? (summaryLoading ? "…" : "—")} Buildings
                 </div>
               </div>
               <div className="sih-stat-cell">
                 <div className="sih-stat-num">
                   {savings?.energy_saved_kwh !== null && savings?.energy_saved_kwh !== undefined
                     ? `${Number(savings.energy_saved_kwh).toLocaleString()}`
-                    : "—"}
+                    : summaryLoading ? "Loading…" : "—"}
                 </div>
                 <div className="sih-stat-label">Est. Weekly Avoidable kWh</div>
               </div>
@@ -249,13 +324,15 @@ export default function LandingPage({ onSourceChange }) {
                   {overview?.total_energy_consumption_kwh !== null &&
                   overview?.total_energy_consumption_kwh !== undefined
                     ? `${Math.round(overview.total_energy_consumption_kwh).toLocaleString()}`
-                    : "—"}
+                    : summaryLoading ? "Loading…" : "—"}
                 </div>
                 <div className="sih-stat-label">Latest Period Total kWh</div>
               </div>
               <div className="sih-stat-cell">
                 <div className="sih-stat-num">
-                  {metrics?.r2 !== null && metrics?.r2 !== undefined ? metrics.r2.toFixed(3) : "—"}
+                  {metrics?.r2 !== null && metrics?.r2 !== undefined
+                    ? metrics.r2.toFixed(3)
+                    : summaryLoading ? "Loading…" : "—"}
                 </div>
                 <div className="sih-stat-label">LightGBM Held-Out R²</div>
               </div>
@@ -267,14 +344,14 @@ export default function LandingPage({ onSourceChange }) {
       <section className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">System Architecture Explorer</h2>
+            <h2 className="card-title">Interactive System Architecture Explorer</h2>
             <p className="card-desc">
-              Select a stage in the closed loop to inspect methods and open its workspace.
+              Click any stage in the closed loop to inspect inputs, methods, and jump to its module.
             </p>
           </div>
           <span className="badge badge-ok">
-            <ShieldCheck size={13} />
-            <span>Aggregate Occupancy Only</span>
+            <ShieldCheck size={14} style={{ marginRight: "5px" }} />
+            Aggregate Occupancy Only
           </span>
         </div>
 
@@ -287,10 +364,10 @@ export default function LandingPage({ onSourceChange }) {
               onClick={() => setActiveStageId(stage.id)}
             >
               <div className="pipeline-num">{stage.step}</div>
-              <div style={{ fontWeight: 700, fontSize: "0.88rem", color: "#133a2b" }}>
+              <div style={{ fontWeight: 700, fontSize: "0.92rem", color: "#133a2b" }}>
                 {stage.title}
               </div>
-              <div className="card-desc" style={{ fontSize: "0.74rem", marginTop: "3px" }}>
+              <div style={{ fontSize: "0.75rem", color: "#557869", marginTop: "4px" }}>
                 {stage.tech}
               </div>
             </button>
@@ -298,9 +375,12 @@ export default function LandingPage({ onSourceChange }) {
         </div>
 
         <div
-          className="sub-tile"
           style={{
-            marginTop: "14px",
+            marginTop: "16px",
+            padding: "18px 20px",
+            borderRadius: "14px",
+            background: "linear-gradient(135deg, #f6fcf9 0%, #e7f8ef 100%)",
+            border: "1px solid #9dd8b8",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
@@ -308,19 +388,21 @@ export default function LandingPage({ onSourceChange }) {
             flexWrap: "wrap",
           }}
         >
-          <div style={{ flex: "1 1 440px" }}>
+          <div style={{ flex: "1 1 420px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "6px" }}>
-              <Brain size={16} color="#16a34a" />
-              <strong style={{ color: "#133a2b", fontSize: "0.95rem" }}>
+              <Brain size={18} color="#16a34a" />
+              <strong style={{ color: "#133a2b", fontSize: "1rem" }}>
                 Stage {activeStage.step}: {activeStage.title}
               </strong>
             </div>
-            <p style={{ margin: "0 0 8px", fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+            <p style={{ margin: "0 0 10px", fontSize: "0.88rem", color: "#2e5243" }}>
               {activeStage.summary}
             </p>
-            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "0.81rem", color: "var(--text-muted)", lineHeight: 1.55 }}>
+            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "0.83rem", color: "#476a5a" }}>
               {activeStage.bullets.map((b, i) => (
-                <li key={i}>{b}</li>
+                <li key={i} style={{ marginBottom: "3px" }}>
+                  {b}
+                </li>
               ))}
             </ul>
           </div>
@@ -331,7 +413,7 @@ export default function LandingPage({ onSourceChange }) {
             onClick={() => navigate(activeStage.route)}
           >
             <span>{activeStage.cta}</span>
-            <ArrowRight size={15} />
+            <ArrowRight size={16} />
           </button>
         </div>
       </section>
@@ -340,10 +422,10 @@ export default function LandingPage({ onSourceChange }) {
         <section className="card">
           <div className="card-header">
             <div>
-              <h2 className="card-title">Campus Block Selector</h2>
-              <p className="card-desc">Live summary aggregated by virtual campus building</p>
+              <h2 className="card-title">Interactive Campus Block Selector</h2>
+              <p className="card-desc">Switch blocks aggregated directly from live room endpoints</p>
             </div>
-            <Building2 size={17} color="#16a34a" />
+            <Building2 size={18} color="#16a34a" />
           </div>
 
           <div className="toolbar" style={{ marginBottom: "14px" }}>
@@ -361,8 +443,24 @@ export default function LandingPage({ onSourceChange }) {
             ))}
           </div>
 
+          {summaryLoading && rooms.length === 0 && (
+            <p className="card-desc" role="status">Loading campus room summary…</p>
+          )}
+          {!summaryLoading && rooms.length === 0 && (
+            <p className="card-desc" role="status">
+              {summaryError ? "Room summary is unavailable." : "No room records are available."}
+            </p>
+          )}
+
           {activeBuilding && (
-            <div className="sub-tile" style={{ marginTop: "auto" }}>
+            <div
+              style={{
+                padding: "16px",
+                borderRadius: "12px",
+                background: "#f3faf6",
+                border: "1px solid #cfe8da",
+              }}
+            >
               <div
                 style={{
                   display: "flex",
@@ -374,31 +472,33 @@ export default function LandingPage({ onSourceChange }) {
                 }}
               >
                 <div>
-                  <div style={{ fontWeight: 700, color: "#133a2b", fontSize: "0.98rem" }}>
+                  <div style={{ fontWeight: 700, color: "#133a2b", fontSize: "1.02rem" }}>
                     Building {activeBuilding.building_id}
                   </div>
-                  <div className="card-desc">{activeBuilding.rooms_count} monitored virtual rooms</div>
+                  <div className="card-desc">
+                    {activeBuilding.rooms_count} monitored virtual rooms
+                  </div>
                 </div>
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn-sih-pill"
                   onClick={() => navigate("/rooms")}
                 >
                   <span>Inspect Rooms</span>
-                  <ArrowRight size={13} />
+                  <ArrowRight size={15} />
                 </button>
               </div>
 
-              <div className="grid-2" style={{ gap: "12px" }}>
+              <div className="grid-2">
                 <div>
                   <div className="card-desc">Period Observed Energy</div>
-                  <div className="num" style={{ fontWeight: 800, fontSize: "1.18rem", color: "#133a2b" }}>
+                  <div style={{ fontWeight: 800, fontSize: "1.2rem", color: "#133a2b" }}>
                     {activeBuilding.observed_kwh.toLocaleString()} kWh
                   </div>
                 </div>
                 <div>
                   <div className="card-desc">Monitored Rooms</div>
-                  <div className="num" style={{ fontWeight: 800, fontSize: "1.18rem", color: "#15803d" }}>
+                  <div style={{ fontWeight: 800, fontSize: "1.2rem", color: "#16a34a" }}>
                     {activeBuilding.rooms_count} rooms
                   </div>
                 </div>
@@ -410,22 +510,22 @@ export default function LandingPage({ onSourceChange }) {
         <section className="card">
           <div className="card-header">
             <div>
-              <h2 className="card-title">Responsible AI &amp; Guardrails</h2>
+              <h2 className="card-title">Responsible AI & Prototype Guardrails</h2>
               <p className="card-desc">Built-in operational safety and transparency commitments</p>
             </div>
-            <CheckCircle2 size={17} color="#16a34a" />
+            <CheckCircle2 size={18} color="#16a34a" />
           </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "0.84rem" }}>
-            <div className="sub-tile">
+          <div style={{ display: "flex", flexDirection: "column", gap: "10px", fontSize: "0.85rem" }}>
+            <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#f3faf6" }}>
               <strong>Privacy First:</strong> Aggregate scheduled occupancy only — zero face
               recognition, Wi-Fi tracking, or individual identification.
             </div>
-            <div className="sub-tile">
+            <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#f3faf6" }}>
               <strong>Comfort Protection:</strong> OR-Tools CP-SAT rejects infeasible cuts rather
               than silently relaxing classroom comfort constraints.
             </div>
-            <div className="sub-tile">
+            <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#f3faf6" }}>
               <strong>Transparent Attribution:</strong> Readings are simulated estimates; SHAP
               explains LightGBM predictions rather than proving hardware faults.
             </div>
@@ -436,29 +536,24 @@ export default function LandingPage({ onSourceChange }) {
       <section className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">Recent Flagged Anomalies</h2>
+            <h2 className="card-title">Recent Flagged Anomalies (Interactive Explorer)</h2>
             <p className="card-desc">
-              Top {filteredIncidents.length} recent records — inspect full logs and SHAP values in the Anomaly Centre.
+              Showing up to 12 recent incidents — search rooms or inspect live SHAP explanations.
             </p>
           </div>
-          <div className="toolbar">
-            <div className="search-field">
-              <Search size={15} className="search-field-icon" />
-              <input
-                type="search"
-                placeholder="Search room or type..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-              />
-            </div>
-            <button
-              type="button"
-              className="btn-sih-pill"
-              onClick={() => navigate("/anomalies")}
-            >
-              <span>All Anomalies</span>
-              <ArrowRight size={14} />
-            </button>
+          <div style={{ position: "relative" }}>
+            <Search
+              size={15}
+              color="#557869"
+              style={{ position: "absolute", left: "12px", top: "10px" }}
+            />
+            <input
+              type="search"
+              placeholder="Search room or evidence..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ paddingLeft: "34px", minWidth: "240px" }}
+            />
           </div>
         </div>
 
@@ -474,6 +569,8 @@ export default function LandingPage({ onSourceChange }) {
             </button>
           ))}
         </div>
+
+        <ErrorBanner message={anomaliesError} onRetry={loadAnomalies} />
 
         <div className="table-wrap">
           <table>
@@ -496,7 +593,7 @@ export default function LandingPage({ onSourceChange }) {
                   </td>
                   <td className="mono">{String(inc.timestamp).slice(0, 16).replace("T", " ")}</td>
                   <td className="mono">{inc.anomaly_type}</td>
-                  <td className="num">
+                  <td>
                     {inc.observed_kwh ?? "—"} / {inc.expected_kwh ?? "—"} kWh
                   </td>
                   <td className="mono">{inc.isolation_forest_score ?? "—"}</td>
@@ -506,7 +603,8 @@ export default function LandingPage({ onSourceChange }) {
                   <td>
                     <button
                       type="button"
-                      className="btn btn-sm"
+                      className="btn-sih-pill"
+                      style={{ padding: "6px 14px", fontSize: "0.78rem" }}
                       onClick={() =>
                         navigate(
                           `/anomalies?incident=${encodeURIComponent(
@@ -521,9 +619,30 @@ export default function LandingPage({ onSourceChange }) {
                   </td>
                 </tr>
               ))}
-              {!filteredIncidents.length && (
+              {anomaliesLoading && (
                 <tr>
-                  <td colSpan={7} style={{ textAlign: "center", color: "var(--text-muted)" }}>
+                  <td colSpan={7} style={{ textAlign: "center", color: "#557869" }} role="status">
+                    Scanning the simulated dataset for anomalies. Campus summaries remain available while this runs.
+                  </td>
+                </tr>
+              )}
+              {!anomaliesLoading && anomaliesError && (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: "center", color: "#557869" }}>
+                    Anomaly results are unavailable. Use Retry above to try again.
+                  </td>
+                </tr>
+              )}
+              {!anomaliesLoading && !anomaliesError && incidents.length === 0 && (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: "center", color: "#557869" }}>
+                    No anomaly records were returned.
+                  </td>
+                </tr>
+              )}
+              {!anomaliesLoading && !anomaliesError && incidents.length > 0 && !filteredIncidents.length && (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: "center", color: "#557869" }}>
                     No anomaly incidents match your filter.
                   </td>
                 </tr>

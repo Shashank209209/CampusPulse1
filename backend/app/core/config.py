@@ -15,12 +15,10 @@ class Settings(BaseSettings):
         "http://127.0.0.1:3000",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
     ]
-    cors_origin_regex: str | None = None
     log_level: str = "INFO"
     use_mock_services: bool = False
+    ml_model_source: Literal["person3", "backend"] = "person3"
     weather_latitude: float = Field(default=12.9716, ge=-90, le=90)
     weather_longitude: float = Field(default=77.5946, ge=-180, le=180)
     weather_location: str = "Bengaluru, IN"
@@ -33,11 +31,6 @@ class Settings(BaseSettings):
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"
     deepseek_timeout_seconds: float = Field(default=8.0, gt=0, le=60)
-    vtu_portal_password: str = Field(default="cmrit@123", repr=False)
-    vtu_storage_dir: str | None = None
-    serve_static: bool = False
-    static_main_dir: str | None = None
-    static_vtu_dir: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
