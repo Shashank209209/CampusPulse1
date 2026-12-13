@@ -58,18 +58,17 @@ export default function ShapBarChart({ contributions = [] }) {
     return `${label}: ${formatFeatureValue(c.feature, c.value)}`;
   });
   const values = sorted.map((c) => c.impact);
-  const colors = values.map((v) => (v >= 0 ? "#f59e0b" : "#22c55e"));
+  const colors = values.map((v) => (v >= 0 ? "#f59e0b" : "#16a34a"));
+  const chartHeight = Math.max(250, sorted.length * 40 + 70);
 
   return (
     <div>
-      <div className="chart-subbar" style={{ fontSize: "0.78rem" }}>
+      <div className="inline-controls-strip" style={{ fontSize: "0.78rem", marginBottom: "8px" }}>
         <span>
-          <strong style={{ color: "#15803d" }}>Green bars (-):</strong> Lowers predicted normal
-          load
+          <strong style={{ color: "#15803d" }}>Green (-)</strong> lowers predicted normal load
         </span>
         <span>
-          <strong style={{ color: "#b45309" }}>Amber bars (+):</strong> Raises predicted normal
-          load
+          <strong style={{ color: "#b45309" }}>Amber (+)</strong> raises predicted normal load
         </span>
       </div>
 
@@ -85,28 +84,28 @@ export default function ShapBarChart({ contributions = [] }) {
             cliponaxis: false,
             marker: {
               color: colors,
-              line: { color: "#133a2b", width: 0.6 },
+              line: { color: "#133a2b", width: 0.5 },
             },
             hovertemplate: "%{y}<br>SHAP impact: %{x:+.4f} kWh<extra></extra>",
           },
         ]}
         layout={{
           ...BASE_PLOT_LAYOUT,
-          height: Math.max(250, sorted.length * 42 + 75),
-          margin: { t: 14, r: 78, b: 46, l: 195 },
+          height: chartHeight,
+          margin: { t: 10, r: 84, b: 44, l: 170 },
           hovermode: "closest",
           xaxis: {
             title: "SHAP Contribution to Predicted Normal Energy (kWh)",
             zeroline: true,
             zerolinecolor: "#64748b",
             zerolinewidth: 1.5,
-            gridcolor: "#e6f2ec",
+            gridcolor: "#eaf4ef",
           },
           yaxis: { automargin: true },
         }}
         config={BASE_PLOT_CONFIG}
         useResizeHandler
-        style={{ width: "100%", height: `${Math.max(250, sorted.length * 42 + 75)}px` }}
+        style={{ width: "100%", height: `${chartHeight}px` }}
       />
     </div>
   );

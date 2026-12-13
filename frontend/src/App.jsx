@@ -11,6 +11,7 @@ import ForecastPage from "./pages/ForecastPage";
 import AnomaliesPage from "./pages/AnomaliesPage";
 import OptimizationPage from "./pages/OptimizationPage";
 import WhatIfPage from "./pages/WhatIfPage";
+import StudentContributionsPage from "./pages/StudentContributionsPage";
 import { getWeather } from "./api/endpoints";
 
 const Campus3DPage = lazy(() => import("./pages/Campus3DPage"));
@@ -47,6 +48,10 @@ const PAGE_META = {
   "/what-if": {
     title: "What-If Digital Twin",
     subtitle: "Test policy, occupancy, temperature, and tariff scenarios interactively",
+  },
+  "/student-impact": {
+    title: "VTU Student Green Points (100-Point Tracker)",
+    subtitle: "Voluntary sustainability blogs, DeepSeek instant review, College Recommendation List & activity claims",
   },
 };
 
@@ -101,6 +106,10 @@ function DashboardShell() {
             <Route path="/anomalies" element={<AnomaliesPage onSourceChange={handleSourceChange} />} />
             <Route path="/optimization" element={<OptimizationPage onSourceChange={handleSourceChange} />} />
             <Route path="/what-if" element={<WhatIfPage onSourceChange={handleSourceChange} />} />
+            <Route
+              path="/student-impact"
+              element={<StudentContributionsPage onSourceChange={handleSourceChange} />}
+            />
           </Routes>
         </main>
 

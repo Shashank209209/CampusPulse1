@@ -47,7 +47,7 @@ export default function ForecastChart({
         type: "scatter",
         mode: "lines",
         fill: "tonexty",
-        fillcolor: "rgba(74, 222, 128, 0.24)",
+        fillcolor: "rgba(34, 197, 94, 0.2)",
         line: { width: 0 },
         name: "Uncertainty Band",
         hoverinfo: "skip",
@@ -61,10 +61,10 @@ export default function ForecastChart({
     type: "scatter",
     mode: "lines+markers",
     name: "LightGBM Forecast (kWh)",
-    line: { color: "#16a34a", width: 2.8 },
+    line: { color: "#16a34a", width: 2.6 },
     marker: { size: 4, color: "#15803d" },
     fill: showBand && hasBounds ? "none" : "tozeroy",
-    fillcolor: "rgba(34, 197, 94, 0.12)",
+    fillcolor: "rgba(34, 197, 94, 0.1)",
     hovertemplate: "%{y:.2f} kWh<extra>LightGBM Forecast</extra>",
   });
 
@@ -98,26 +98,26 @@ export default function ForecastChart({
       data={traces}
       layout={{
         ...BASE_PLOT_LAYOUT,
-        height: 390,
-        margin: { t: 28, r: showWeather && hasWeather ? 58 : 24, b: 64, l: 58 },
-        legend: { orientation: "h", y: 1.13, x: 0 },
+        height: 380,
+        margin: { t: 44, r: showWeather && hasWeather ? 58 : 20, b: 64, l: 58 },
+        legend: { orientation: "h", y: 1.15, x: 0 },
         xaxis: {
           title: "Timestamp (Asia/Kolkata)",
-          gridcolor: "#e6f2ec",
-          tickangle: -18,
+          gridcolor: "#eaf4ef",
+          tickangle: -16,
           nticks: 10,
           showspikes: true,
           spikemode: "across",
-          spikecolor: "#4ade80",
+          spikecolor: "#22c55e",
           rangeslider: {
             visible: points.length > 48,
-            bgcolor: "#f3faf6",
-            bordercolor: "#cfe8da",
+            bgcolor: "#f5fbf7",
+            bordercolor: "#d6ebe0",
           },
         },
         yaxis: {
           title: "Predicted Normal Energy (kWh)",
-          gridcolor: "#dcece3",
+          gridcolor: "#e2f0e8",
           rangemode: "tozero",
         },
         ...(showWeather && hasWeather
@@ -133,7 +133,7 @@ export default function ForecastChart({
       }}
       config={BASE_PLOT_CONFIG}
       useResizeHandler
-      style={{ width: "100%", height: "390px" }}
+      style={{ width: "100%", height: "380px" }}
     />
   );
 }

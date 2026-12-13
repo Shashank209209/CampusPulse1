@@ -129,7 +129,7 @@ export default function AnomaliesPage({ onSourceChange }) {
 
   if (loading && !incidents.length) {
     return (
-      <LoadingSpinner label="Running Isolation Forest scan across dataset (first run may take ~20s)..." />
+      <LoadingSpinner label="Running Isolation Forest scan across dataset..." />
     );
   }
 
@@ -145,7 +145,7 @@ export default function AnomaliesPage({ onSourceChange }) {
       <ErrorBanner message={error} onRetry={loadAnomalies} />
       {!error && warning && <ErrorBanner message={warning} variant="warn" onRetry={loadAnomalies} />}
 
-      <div className="grid-3">
+      <div className="grid-kpi-3">
         <KpiCard
           label="Flagged Records"
           value={filteredIncidents.length.toLocaleString()}
@@ -156,7 +156,7 @@ export default function AnomaliesPage({ onSourceChange }) {
         <KpiCard
           label="Observed − Dataset Normal"
           value={`${totalModeledExcess.toFixed(1)} kWh`}
-          subtitle="Sum across filtered records (evaluation context)"
+          subtitle="Sum across filtered records"
           icon={Zap}
           tone="amber"
         />
@@ -170,14 +170,10 @@ export default function AnomaliesPage({ onSourceChange }) {
       </div>
 
       <div className="card">
-        <div className="toolbar" style={{ justifyContent: "space-between", marginBottom: "14px" }}>
+        <div className="inline-controls-strip">
           <div className="toolbar">
-            <div style={{ position: "relative" }}>
-              <Search
-                size={15}
-                color="#557869"
-                style={{ position: "absolute", left: "12px", top: "10px" }}
-              />
+            <div className="search-field">
+              <Search size={15} className="search-field-icon" />
               <input
                 type="search"
                 placeholder="Search room or evidence..."
@@ -186,7 +182,6 @@ export default function AnomaliesPage({ onSourceChange }) {
                   setSearchQuery(e.target.value);
                   setPage(1);
                 }}
-                style={{ paddingLeft: "34px" }}
               />
             </div>
 
@@ -199,7 +194,7 @@ export default function AnomaliesPage({ onSourceChange }) {
               ))}
             </select>
 
-            <div className="btn-group">
+            <div className="btn-group" role="group" aria-label="Severity Filter">
               {["ALL", "high", "medium", "low"].map((sev) => (
                 <button
                   key={sev}
@@ -226,7 +221,7 @@ export default function AnomaliesPage({ onSourceChange }) {
               <ChevronLeft size={15} />
               <span>Prev</span>
             </button>
-            <span className="card-desc mono">
+            <span className="card-desc mono" style={{ minWidth: "46px", textAlign: "center" }}>
               {currentPage}/{totalPages}
             </span>
             <button
@@ -268,7 +263,7 @@ export default function AnomaliesPage({ onSourceChange }) {
                   </td>
                   <td className="mono">{String(inc.timestamp).slice(0, 16).replace("T", " ")}</td>
                   <td className="mono">{inc.anomaly_type}</td>
-                  <td>
+                  <td className="num">
                     {inc.observed_kwh ?? "—"} / {inc.expected_kwh ?? "—"} kWh
                   </td>
                   <td className="mono">{inc.isolation_forest_score ?? "—"}</td>
@@ -280,6 +275,13 @@ export default function AnomaliesPage({ onSourceChange }) {
                   </td>
                 </tr>
               ))}
+              {!pagedIncidents.length && (
+                <tr>
+                  <td colSpan={7} style={{ textAlign: "center", color: "var(--text-muted)" }}>
+                    No anomaly incidents match your filter criteria.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -297,24 +299,23 @@ export default function AnomaliesPage({ onSourceChange }) {
             </div>
             <button
               type="button"
-              className="btn-sih-pill"
-              style={{ padding: "7px 14px", fontSize: "0.8rem" }}
+              className="btn-sih-primary"
               onClick={() =>
                 navigate(`/optimization?room=${encodeURIComponent(selectedIncident.room_id)}`)
               }
             >
-              <CalendarClock size={14} />
+              <CalendarClock size={15} />
               <span>Optimize {selectedIncident.room_id}</span>
-              <ArrowRight size={13} />
+              <ArrowRight size={14} />
             </button>
           </div>
 
           {expLoading ? (
             <LoadingSpinner label="Computing TreeExplainer SHAP values..." />
           ) : (
-            <div className="grid-2">
+            <div className="grid-2" style={{ gap: "22px" }}>
               <div>
-                <h3 style={{ marginTop: 0, fontSize: "0.95rem" }}>
+                <h3 style={{ marginTop: 0, marginBottom: "10px", fontSize: "0.92rem", color: "#133a2b" }}>
                   SHAP Model Contributions (LightGBM Normal Prediction)
                 </h3>
                 {expError ? (
@@ -325,41 +326,32 @@ export default function AnomaliesPage({ onSourceChange }) {
               </div>
 
               <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-                <h3 style={{ margin: 0, fontSize: "0.95rem" }}>Structured Anomaly Evidence</h3>
-                <ul style={{ margin: 0, paddingLeft: "18px", lineHeight: 1.6, fontSize: "0.86rem" }}>
+                <h3 style={{ margin: 0, fontSize: "0.92rem", color: "#133a2b" }}>
+                  Structured Anomaly Evidence
+                </h3>
+                <ul style={{ margin: 0, paddingLeft: "18px", lineHeight: 1.65, fontSize: "0.85rem", color: "var(--text-secondary)" }}>
                   {(selectedIncident.evidence_text || []).map((item, idx) => (
                     <li key={idx}>{item}</li>
                   ))}
                 </ul>
 
                 {explanation?.explanation_text && (
-                  <div
-                    style={{
-                      padding: "12px",
-                      borderRadius: "10px",
-                      background: "#f3faf6",
-                      border: "1px solid #cfe8da",
-                      fontSize: "0.84rem",
-                      color: "#133a2b",
-                    }}
-                  >
+                  <div className="sub-tile" style={{ fontSize: "0.84rem", color: "#133a2b" }}>
                     {explanation.explanation_text}
                   </div>
                 )}
 
                 <div
+                  className="sub-tile"
                   style={{
-                    padding: "10px 12px",
-                    borderRadius: "10px",
-                    background: "#eaf7f0",
-                    border: "1px solid #9dd8b8",
-                    color: "#133a2b",
-                    fontSize: "0.8rem",
+                    marginTop: "auto",
+                    fontSize: "0.79rem",
+                    color: "var(--text-secondary)",
                     display: "flex",
                     gap: "8px",
                   }}
                 >
-                  <Info size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
+                  <Info size={16} style={{ flexShrink: 0, marginTop: "2px", color: "#16a34a" }} />
                   <span>
                     {explanation?.message ||
                       "SHAP explains LightGBM normal-energy predictions; it is not a causal diagnosis of hardware faults."}

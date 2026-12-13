@@ -662,3 +662,243 @@ export const getModelMetrics = (options = {}) =>
     fallbackMetrics,
     options
   );
+
+// ---------------- VTU Student Contributions & Activity Points ----------------
+let _mockContribsState = {
+  target_points: 100,
+  students: [
+    {
+      usn: "1CR25CS105",
+      name: "Naitik Raj",
+      department: "Computer Science & Engineering",
+      semester: 3,
+      required_points: 100,
+      base_points: 76,
+    },
+    {
+      usn: "1CR25CS166",
+      name: "Shashank Kumar",
+      department: "Computer Science & Engineering",
+      semester: 3,
+      required_points: 100,
+      base_points: 84,
+    },
+    {
+      usn: "1CR25CS162",
+      name: "Saumya Srivastava",
+      department: "Computer Science & Engineering",
+      semester: 3,
+      required_points: 100,
+      base_points: 66,
+    },
+    {
+      usn: "1CR25CS156",
+      name: "Saksham Sharma",
+      department: "Computer Science & Engineering",
+      semester: 3,
+      required_points: 100,
+      base_points: 90,
+    },
+  ],
+  contributions: [
+    {
+      contribution_id: "contrib-mock-105a",
+      usn: "1CR25CS105",
+      student_name: "Naitik Raj",
+      building_id: "B03",
+      room_id: "R012",
+      room_type: "laboratory",
+      method_category: "Lab PC Batch Shutdown",
+      title: "Post-Lab Idle Monitor & AC Shutdown in R012",
+      blog_text:
+        "Powered down 24 lab monitors and 2 AC units in R012 after the 4:30 PM lab ended with no evening batch scheduled.",
+      estimated_kwh_saved: 4.8,
+      created_at: new Date().toISOString(),
+      attachments: [],
+      ai_status: "approved",
+      ai_reviewer: "mock_fallback",
+      suggested_points: 8,
+      ai_impact_summary: "Verified post-lab workstation and AC shutoff in R012.",
+      ai_review_feedback: "Approved for +8 VTU points (offline fallback).",
+      recommendation_reason: "Prevented unattended lab evening load in R012.",
+      in_college_recommendation_list: true,
+      claim_status: "unclaimed",
+    },
+    {
+      contribution_id: "contrib-mock-105b",
+      usn: "1CR25CS105",
+      student_name: "Naitik Raj",
+      building_id: "B01",
+      room_id: "R001",
+      room_type: "classroom",
+      method_category: "Daylight & Fan Optimization",
+      title: "Morning Daylight Classroom Campaign in B01 R001",
+      blog_text: "Kept east-facing blinds open to keep 8 LED fixtures off during morning lectures.",
+      estimated_kwh_saved: 2.1,
+      created_at: new Date().toISOString(),
+      attachments: [],
+      ai_status: "approved",
+      ai_reviewer: "mock_fallback",
+      suggested_points: 6,
+      ai_impact_summary: "Daylight harvesting replaced classroom lighting.",
+      ai_review_feedback: "Claimed toward VTU 100-point goal.",
+      recommendation_reason: "Repeatable daylight routine for B01 classrooms.",
+      in_college_recommendation_list: true,
+      claim_status: "claimed",
+    },
+  ],
+};
+
+function computeMockContributionsResponse(usn = null) {
+  const students = _mockContribsState.students.map((s) => {
+    const mine = _mockContribsState.contributions.filter((c) => c.usn === s.usn);
+    const approved = mine.filter((c) => c.ai_status === "approved");
+    const claimed = approved.filter((c) => c.claim_status === "claimed" || c.claim_status === "college_approved");
+    const unclaimed = approved.filter((c) => c.claim_status === "unclaimed");
+    const claimed_points = claimed.reduce((sum, c) => sum + c.suggested_points, 0);
+    const approved_unclaimed_points = unclaimed.reduce((sum, c) => sum + c.suggested_points, 0);
+    const total_points = s.base_points + claimed_points;
+    const shortfall_points = Math.max(0, s.required_points - total_points);
+    return {
+      ...s,
+      claimed_points,
+      approved_unclaimed_points,
+      total_points,
+      shortfall_points,
+      graduation_ready: total_points >= s.required_points,
+      approved_count: approved.length,
+      claimed_count: claimed.length,
+      approval_status: shortfall_points === 0 ? "target_achieved" : approved_unclaimed_points > 0 ? "ready_to_claim" : "needs_more_points",
+    };
+  });
+  return {
+    data_status: "placeholder",
+    message: "Offline mock VTU student contributions.",
+    target_points: 100,
+    students,
+    rooms: [
+      { room_id: "R001", building_id: "B01", room_type: "classroom" },
+      { room_id: "R004", building_id: "B01", room_type: "classroom" },
+      { room_id: "R008", building_id: "B02", room_type: "classroom" },
+      { room_id: "R012", building_id: "B03", room_type: "laboratory" },
+      { room_id: "R022", building_id: "B01", room_type: "classroom" },
+      { room_id: "R045", building_id: "B03", room_type: "seminar_hall" },
+    ],
+    contributions: usn ? _mockContribsState.contributions.filter((c) => c.usn === usn) : _mockContribsState.contributions,
+    college_recommendation_list: _mockContribsState.contributions.filter((c) => c.in_college_recommendation_list),
+  };
+}
+
+export const loginStudent = (payload = {}, options = {}) =>
+  requestWithAdapter(
+    () =>
+      apiClient.post("/api/contributions/login", {
+        usn: (payload.usn || "").trim().toUpperCase(),
+        password: payload.password || "",
+      }),
+    (p) => p,
+    () => {
+      const cleanUsn = (payload.usn || "").trim().toUpperCase();
+      const resp = computeMockContributionsResponse();
+      const matched = resp.students.find((s) => s.usn === cleanUsn);
+      if (!matched) {
+        throw new Error(`USN '${cleanUsn || "(blank)"}' is not registered in the VTU prototype portal.`);
+      }
+      if (payload.password !== "cmrit@123") {
+        throw new Error("Invalid VTU portal password.");
+      }
+      return {
+        data_status: "placeholder",
+        message: `Signed in offline as ${matched.name} (${matched.usn}).`,
+        student: matched,
+      };
+    },
+    options
+  );
+
+export const getContributions = (params = {}, options = {}) => {
+  const query = {};
+  if (params.usn) query.usn = params.usn;
+  return requestWithAdapter(
+    () => apiClient.get("/api/contributions", { params: query }),
+    (p) => p,
+    () => computeMockContributionsResponse(params.usn || null),
+    options
+  );
+};
+
+export const submitContribution = (payload = {}, options = {}) =>
+  requestWithAdapter(
+    () => apiClient.post("/api/contributions", payload),
+    (p) => p,
+    () => {
+      const student = _mockContribsState.students.find((s) => s.usn === payload.usn) || _mockContribsState.students[0];
+      const item = {
+        contribution_id: `contrib-mock-${Date.now()}`,
+        usn: student.usn,
+        student_name: student.name,
+        building_id: "B01",
+        room_id: payload.room_id || "R001",
+        room_type: "classroom",
+        method_category: payload.method_category || "Idle AC & Lights Shutoff",
+        title: payload.title,
+        blog_text: payload.blog_text,
+        estimated_kwh_saved: payload.estimated_kwh_saved ?? null,
+        created_at: new Date().toISOString(),
+        attachments: [],
+        ai_status: "approved",
+        ai_reviewer: "mock_fallback",
+        suggested_points: 6,
+        ai_impact_summary: "Offline mock approval for VTU contribution.",
+        ai_review_feedback: "Pre-approved in offline mock mode (+6 pts).",
+        recommendation_reason: "Added to offline College Recommendation List.",
+        in_college_recommendation_list: true,
+        claim_status: "unclaimed",
+      };
+      _mockContribsState.contributions = [item, ..._mockContribsState.contributions];
+      const resp = computeMockContributionsResponse(student.usn);
+      return {
+        data_status: "placeholder",
+        message: "Offline mock submission approved (+6 pts).",
+        contribution: item,
+        student: resp.students.find((s) => s.usn === student.usn),
+      };
+    },
+    options
+  );
+
+export const claimContribution = (contributionId, usn, options = {}) =>
+  requestWithAdapter(
+    () => apiClient.post(`/api/contributions/${encodeURIComponent(contributionId)}/claim`, { usn }),
+    (p) => p,
+    () => {
+      const target = _mockContribsState.contributions.find((c) => c.contribution_id === contributionId);
+      if (target) target.claim_status = "claimed";
+      const resp = computeMockContributionsResponse(usn);
+      return {
+        data_status: "placeholder",
+        message: "Claimed in offline mock mode.",
+        contribution: target,
+        student: resp.students.find((s) => s.usn === usn),
+      };
+    },
+    options
+  );
+
+export const approveContribution = (contributionId, options = {}) =>
+  requestWithAdapter(
+    () => apiClient.post(`/api/contributions/${encodeURIComponent(contributionId)}/approve`),
+    (p) => p,
+    () => {
+      const target = _mockContribsState.contributions.find((c) => c.contribution_id === contributionId);
+      if (target) target.claim_status = "college_approved";
+      const resp = computeMockContributionsResponse(target?.usn);
+      return {
+        data_status: "placeholder",
+        message: "Approved in offline mock mode.",
+        contribution: target,
+        student: resp.students.find((s) => s.usn === target?.usn),
+      };
+    },
+    options
+  );

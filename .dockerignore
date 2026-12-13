@@ -1,0 +1,15 @@
+# Exclude local secrets, virtualenvs, dependencies, and build artifacts from Docker contexts
+.git/
+.gitignore
+**/.env
+**/.env.*
+!**/.env.example
+**/.venv/
+**/venv/
+**/__pycache__/
+**/.pytest_cache/
+**/node_modules/
+frontend/dist/
+frontend/dist-vtu/
+.DS_Store
+Thumbs.db

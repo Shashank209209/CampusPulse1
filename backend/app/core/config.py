@@ -10,7 +10,15 @@ class Settings(BaseSettings):
     app_name: str = "CampusPulse API"
     app_env: Literal["development", "production"] = "development"
     api_prefix: str = ""
-    cors_origins: list[str] = ["http://localhost:3000", "http://127.0.0.1:3000"]
+    cors_origins: list[str] = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ]
+    cors_origin_regex: str | None = None
     log_level: str = "INFO"
     use_mock_services: bool = False
     weather_latitude: float = Field(default=12.9716, ge=-90, le=90)
@@ -25,6 +33,8 @@ class Settings(BaseSettings):
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"
     deepseek_timeout_seconds: float = Field(default=8.0, gt=0, le=60)
+    vtu_portal_password: str = Field(default="cmrit@123", repr=False)
+    vtu_storage_dir: str | None = None
 
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 

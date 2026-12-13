@@ -23,8 +23,8 @@ export default function Campus3DPage() {
   const days = campus3dData.days || [];
   const rooms = campus3dData.rooms || [];
 
-  const [dayIndex, setDayIndex] = useState(0); // Default 2026-09-09 weekday peak
-  const [slotIndex, setSlotIndex] = useState(20); // Default 10:00 IST morning classes
+  const [dayIndex, setDayIndex] = useState(0);
+  const [slotIndex, setSlotIndex] = useState(20);
   const [playing, setPlaying] = useState(false);
   const [speedMs, setSpeedMs] = useState(700);
   const [cameraPreset, setCameraPreset] = useState("campus");
@@ -38,28 +38,6 @@ export default function Campus3DPage() {
   useEffect(() => {
     setAiAdvice(null);
   }, [selectedRoomId]);
-
-  const fetchRoomAdvice = async () => {
-    if (!selectedRoom?.id) return;
-    setAiLoading(true);
-    try {
-      const res = await getRecommendations({ room_id: selectedRoom.id });
-      const rec = (res.data?.recommendations || [])[0] || null;
-      setAiAdvice(
-        rec
-          ? {
-              text: rec.recommendation_text,
-              reason: rec.reason,
-              isDeepSeek: (res.data?.message || "").includes("DeepSeek"),
-            }
-          : { text: "No recommendation returned for this room.", reason: "", isDeepSeek: false }
-      );
-    } catch (err) {
-      setAiAdvice({ text: err.message || "Unable to fetch advice.", reason: "", isDeepSeek: false });
-    } finally {
-      setAiLoading(false);
-    }
-  };
 
   const activeDay = days[dayIndex] || days[0];
   const slots = activeDay?.slots || [];
@@ -113,27 +91,47 @@ export default function Campus3DPage() {
   const selectedRoom = selectedIdx >= 0 ? rooms[selectedIdx] : rooms[0];
   const selectedTuple = selectedIdx >= 0 ? slotData?.r?.[selectedIdx] : null;
 
+  const fetchRoomAdvice = async () => {
+    if (!selectedRoom?.id) return;
+    setAiLoading(true);
+    try {
+      const res = await getRecommendations({ room_id: selectedRoom.id });
+      const rec = (res.data?.recommendations || [])[0] || null;
+      setAiAdvice(
+        rec
+          ? {
+              text: rec.recommendation_text,
+              reason: rec.reason,
+              isDeepSeek: (res.data?.message || "").includes("DeepSeek"),
+            }
+          : { text: "No recommendation returned for this room.", reason: "", isDeepSeek: false }
+      );
+    } catch (err) {
+      setAiAdvice({ text: err.message || "Unable to fetch advice.", reason: "", isDeepSeek: false });
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
   return (
     <>
       <div className="card">
-        <div className="toolbar" style={{ justifyContent: "space-between", marginBottom: "12px" }}>
+        <div className="inline-controls-strip">
           <div className="toolbar">
-            <label>
-              <span className="card-desc" style={{ marginRight: "6px" }}>Dataset Day:</span>
-              <select
-                value={dayIndex}
-                onChange={(e) => {
-                  setDayIndex(Number(e.target.value));
-                  setPlaying(false);
-                }}
-              >
-                {days.map((d, idx) => (
-                  <option key={d.date} value={idx}>
-                    {d.date} — {d.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <select
+              aria-label="Dataset Day"
+              value={dayIndex}
+              onChange={(e) => {
+                setDayIndex(Number(e.target.value));
+                setPlaying(false);
+              }}
+            >
+              {days.map((d, idx) => (
+                <option key={d.date} value={idx}>
+                  {d.date} — {d.label}
+                </option>
+              ))}
+            </select>
 
             <div className="btn-group" role="group" aria-label="Camera Views">
               {[
@@ -156,18 +154,16 @@ export default function Campus3DPage() {
           </div>
 
           <span className="badge badge-ok">
-            <ShieldCheck size={14} style={{ marginRight: "5px" }} />
-            Anonymous Aggregate Dots Only (No Tracking)
+            <ShieldCheck size={13} />
+            <span>Anonymous Aggregate Dots Only</span>
           </span>
         </div>
 
-        {/* Interactive Playback & Time Scrubber */}
-        <div className="chart-subbar" style={{ marginBottom: "12px" }}>
+        <div className="inline-controls-strip">
           <div className="toolbar">
             <button
               type="button"
               className="btn-sih-primary"
-              style={{ padding: "7px 16px", fontSize: "0.84rem" }}
               onClick={() => setPlaying((p) => !p)}
             >
               {playing ? <Pause size={15} /> : <Play size={15} />}
@@ -203,7 +199,7 @@ export default function Campus3DPage() {
           </div>
 
           <div style={{ flex: "1 1 280px", display: "flex", alignItems: "center", gap: "12px" }}>
-            <span className="badge badge-ok mono" style={{ minWidth: "96px", justifyContent: "center" }}>
+            <span className="badge badge-ok mono" style={{ minWidth: "88px", justifyContent: "center" }}>
               {slotData?.time || "00:00"} IST
             </span>
             <input
@@ -216,10 +212,9 @@ export default function Campus3DPage() {
           </div>
         </div>
 
-        {/* Layer & Simulation Toggles */}
-        <div className="toolbar" style={{ justifyContent: "space-between", fontSize: "0.84rem" }}>
-          <div className="toolbar">
-            <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
+        <div className="toolbar" style={{ justifyContent: "space-between", fontSize: "0.82rem" }}>
+          <div className="toolbar" style={{ gap: "16px" }}>
+            <label className="control-inline" style={{ cursor: "pointer", fontWeight: 500 }}>
               <input
                 type="checkbox"
                 checked={showDots}
@@ -228,7 +223,7 @@ export default function Campus3DPage() {
               <span>Show Student Dots (1 dot = 1 occupant)</span>
             </label>
 
-            <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
+            <label className="control-inline" style={{ cursor: "pointer", fontWeight: 500 }}>
               <input
                 type="checkbox"
                 checked={highlightAnomalies}
@@ -242,23 +237,20 @@ export default function Campus3DPage() {
               className={`btn-filter-pill ${previewOptimized ? "active" : ""}`}
               onClick={() => setPreviewOptimized((v) => !v)}
             >
-              <Sparkles size={14} />
+              <Sparkles size={13} />
               <span>
-                {previewOptimized
-                  ? "Optimized Empty-Room Cutoff: ON"
-                  : "Preview Empty-Room Cutoff"}
+                {previewOptimized ? "Empty-Room Cutoff: ON" : "Preview Empty-Room Cutoff"}
               </span>
             </button>
           </div>
 
           <span className="card-desc">
-            Source: <span className="mono">{campus3dData.source}</span> · Bengaluru Temp:{" "}
-            <strong>{slotData?.out_c ?? "—"}°C</strong> ({slotData?.rh ?? "—"}% RH)
+            Temp: <strong>{slotData?.out_c ?? "—"}°C</strong> ({slotData?.rh ?? "—"}% RH)
           </span>
         </div>
       </div>
 
-      <div className="grid-kpi">
+      <div className="grid-kpi-3">
         <KpiCard
           label="Active Campus Students"
           value={slotMetrics.totalOcc.toLocaleString()}
@@ -278,7 +270,7 @@ export default function Campus3DPage() {
           value={previewOptimized ? "0 (Empty Cut)" : slotMetrics.anomalyRooms}
           subtitle={
             previewOptimized
-              ? `Saved ${slotMetrics.optSaved} kWh in empty rooms this slot`
+              ? `Saved ${slotMetrics.optSaved} kWh in empty rooms`
               : "Rooms glowing amber at this slot"
           }
           icon={Box}
@@ -286,7 +278,7 @@ export default function Campus3DPage() {
         />
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.7fr) minmax(280px, 0.9fr)", gap: "20px" }} className="campus3d-grid">
+      <div className="campus3d-grid">
         <div className="card" style={{ padding: "12px" }}>
           <Campus3DScene
             rooms={rooms}
@@ -301,15 +293,15 @@ export default function Campus3DPage() {
         </div>
 
         <div className="card" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-          <div className="card-header" style={{ marginBottom: "4px" }}>
+          <div className="card-header" style={{ marginBottom: "2px" }}>
             <div>
               <h2 className="card-title">Room 3D Inspector</h2>
-              <p className="card-desc">Click any 3D room block or select below</p>
+              <p className="card-desc">Click any 3D block or choose below</p>
             </div>
             <select
               value={selectedRoomId}
               onChange={(e) => setSelectedRoomId(e.target.value)}
-              style={{ padding: "5px 10px", fontSize: "0.82rem" }}
+              style={{ height: "34px", fontSize: "0.8rem" }}
             >
               {rooms.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -321,16 +313,9 @@ export default function Campus3DPage() {
 
           {selectedRoom && selectedTuple && (
             <>
-              <div
-                style={{
-                  padding: "12px 14px",
-                  borderRadius: "12px",
-                  background: "#f3faf6",
-                  border: "1px solid #cfe8da",
-                }}
-              >
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <strong style={{ fontSize: "1.08rem" }} className="mono">
+              <div className="sub-tile">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+                  <strong style={{ fontSize: "1.02rem" }} className="mono">
                     {selectedRoom.id}
                   </strong>
                   <span className={selectedTuple[5] ? "badge badge-medium" : "badge badge-ok"}>
@@ -348,58 +333,45 @@ export default function Campus3DPage() {
               </div>
 
               <div className="grid-2" style={{ gap: "10px" }}>
-                <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#f8fcfa", border: "1px solid #dcece3" }}>
+                <div className="sub-tile">
                   <div className="card-desc">Student Dots</div>
-                  <div style={{ fontWeight: 800, fontSize: "1.15rem" }}>
+                  <div className="num" style={{ fontWeight: 800, fontSize: "1.1rem" }}>
                     {selectedTuple[0]} / {selectedRoom.cap}
                   </div>
                 </div>
-                <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#f8fcfa", border: "1px solid #dcece3" }}>
+                <div className="sub-tile">
                   <div className="card-desc">Indoor Temp</div>
-                  <div style={{ fontWeight: 800, fontSize: "1.15rem" }}>{selectedTuple[7]}°C</div>
+                  <div className="num" style={{ fontWeight: 800, fontSize: "1.1rem" }}>{selectedTuple[7]}°C</div>
                 </div>
-                <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#f8fcfa", border: "1px solid #dcece3" }}>
+                <div className="sub-tile">
                   <div className="card-desc">Observed Draw</div>
-                  <div style={{ fontWeight: 800, fontSize: "1.15rem" }}>{selectedTuple[3]} kWh</div>
+                  <div className="num" style={{ fontWeight: 800, fontSize: "1.1rem" }}>{selectedTuple[3]} kWh</div>
                 </div>
-                <div style={{ padding: "10px 12px", borderRadius: "10px", background: "#f8fcfa", border: "1px solid #dcece3" }}>
+                <div className="sub-tile">
                   <div className="card-desc">Normal Target</div>
-                  <div style={{ fontWeight: 800, fontSize: "1.15rem", color: "#15803d" }}>
+                  <div className="num" style={{ fontWeight: 800, fontSize: "1.1rem", color: "#15803d" }}>
                     {selectedTuple[4]} kWh
                   </div>
                 </div>
               </div>
 
-              <div style={{ fontSize: "0.82rem", color: "#2e5243", lineHeight: 1.5 }}>
-                <strong>AC Units Active:</strong> {selectedTuple[8]} ·{" "}
-                <strong>Expected Occupancy:</strong> {selectedTuple[1]} ·{" "}
+              <div style={{ fontSize: "0.8rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+                <strong>AC Active:</strong> {selectedTuple[8]} ·{" "}
+                <strong>Expected Occ:</strong> {selectedTuple[1]} ·{" "}
                 <strong>Excess:</strong>{" "}
-                {Math.max(0, selectedTuple[3] - selectedTuple[4]).toFixed(3)} kWh
+                <span className="mono">{Math.max(0, selectedTuple[3] - selectedTuple[4]).toFixed(3)} kWh</span>
               </div>
 
               {aiAdvice && (
-                <div
-                  style={{
-                    padding: "10px 12px",
-                    borderRadius: "10px",
-                    background: "#eef9f3",
-                    border: "1px solid #86efac",
-                    fontSize: "0.8rem",
-                    lineHeight: 1.45,
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "4px" }}>
+                <div className="sub-tile" style={{ borderColor: "#86efac", fontSize: "0.79rem", lineHeight: 1.45 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "4px" }}>
                     <strong>{aiAdvice.isDeepSeek ? "DeepSeek AI Advice" : "Advisory Guidance"}</strong>
-                    <span className="badge badge-ok" style={{ fontSize: "0.7rem" }}>
-                      {aiAdvice.isDeepSeek ? "DeepSeek" : "Template Fallback"}
+                    <span className="badge badge-ok">
+                      {aiAdvice.isDeepSeek ? "DeepSeek" : "Fallback"}
                     </span>
                   </div>
                   <div style={{ color: "#133a2b" }}>{aiAdvice.text}</div>
-                  {aiAdvice.reason && (
-                    <div className="card-desc" style={{ marginTop: "4px" }}>
-                      {aiAdvice.reason}
-                    </div>
-                  )}
+                  {aiAdvice.reason && <div className="card-desc" style={{ marginTop: "4px" }}>{aiAdvice.reason}</div>}
                 </div>
               )}
 
@@ -410,26 +382,27 @@ export default function Campus3DPage() {
                   onClick={fetchRoomAdvice}
                   disabled={aiLoading}
                 >
-                  <Sparkles size={15} />
+                  <Sparkles size={14} />
                   <span>{aiLoading ? "Fetching AI Advice..." : `Get AI Advice (${selectedRoom.id})`}</span>
                 </button>
-                <button
-                  type="button"
-                  className="btn-sih-pill"
-                  onClick={() => navigate(`/optimization?room=${encodeURIComponent(selectedRoom.id)}`)}
-                >
-                  <CalendarClock size={15} />
-                  <span>Optimize {selectedRoom.id} Schedule</span>
-                  <ArrowRight size={14} />
-                </button>
-                <button
-                  type="button"
-                  className="btn-sih-navy"
-                  onClick={() => navigate(`/anomalies?room=${encodeURIComponent(selectedRoom.id)}`)}
-                >
-                  <span>Inspect {selectedRoom.id} Anomalies</span>
-                  <ArrowRight size={14} />
-                </button>
+                <div className="grid-2" style={{ gap: "8px" }}>
+                  <button
+                    type="button"
+                    className="btn-sih-pill"
+                    onClick={() => navigate(`/optimization?room=${encodeURIComponent(selectedRoom.id)}`)}
+                  >
+                    <CalendarClock size={14} />
+                    <span>Optimize</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-sih-navy"
+                    onClick={() => navigate(`/anomalies?room=${encodeURIComponent(selectedRoom.id)}`)}
+                  >
+                    <span>Anomalies</span>
+                    <ArrowRight size={14} />
+                  </button>
+                </div>
               </div>
             </>
           )}

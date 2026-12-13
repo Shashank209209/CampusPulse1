@@ -1,7 +1,42 @@
 import axios from "axios";
 
-const baseURL = import.meta.env.VITE_API_BASE_URL ?? "";
+function normalizeBaseUrl(raw = "") {
+  const trimmed = String(raw).trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith("/")) return trimmed;
+  return /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(trimmed)
+    ? `http://${trimmed}`
+    : `https://${trimmed}`;
+}
+
+const baseURL = normalizeBaseUrl(import.meta.env.VITE_API_BASE_URL ?? "");
 const allowMockFallback = import.meta.env.VITE_USE_MOCK_FALLBACK !== "false";
+
+export function resolveApiUrl(path = "") {
+  if (!path) return "";
+  if (/^https?:\/\//i.test(path)) return path;
+  const trimmedBase = String(baseURL).replace(/\/+$/, "");
+  if (!trimmedBase) return path;
+  return `${trimmedBase}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
+function isLocalHostname() {
+  if (typeof window === "undefined") return true;
+  const host = window.location.hostname;
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+
+export function getVtuPortalUrl() {
+  const configured = normalizeBaseUrl(import.meta.env.VITE_VTU_PORTAL_URL ?? "");
+  if (configured) return configured;
+  return isLocalHostname() ? "http://localhost:5174" : "/vtu/";
+}
+
+export function getMainPortalUrl() {
+  const configured = normalizeBaseUrl(import.meta.env.VITE_MAIN_APP_URL ?? "");
+  if (configured) return configured;
+  return isLocalHostname() ? "http://localhost:5173" : "/";
+}
 
 export const apiClient = axios.create({
   baseURL,

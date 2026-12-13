@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.contributions_router import contributions_router
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.errors import CampusPulseError
@@ -46,6 +47,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins,
+    allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -139,3 +141,4 @@ async def health() -> dict[str, str]:
 
 
 app.include_router(api_router, prefix=settings.api_prefix)
+app.include_router(contributions_router, prefix=settings.api_prefix)

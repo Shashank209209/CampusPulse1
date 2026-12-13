@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-vtu/
+dist-vtu-sub/
+.vite/
+.env
+.env.*
+!.env.example
+.DS_Store

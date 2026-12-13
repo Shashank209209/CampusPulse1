@@ -69,7 +69,7 @@ export default function ForecastPage({ onSourceChange }) {
       {!error && warning && <ErrorBanner message={warning} variant="warn" onRetry={loadForecast} />}
 
       <div className="card">
-        <div className="toolbar" style={{ justifyContent: "space-between", marginBottom: "10px" }}>
+        <div className="inline-controls-strip">
           <div className="toolbar">
             <div className="btn-group" role="group" aria-label="Forecast Horizon">
               <button
@@ -108,7 +108,6 @@ export default function ForecastPage({ onSourceChange }) {
           <button
             type="button"
             className="btn-sih-pill"
-            style={{ padding: "7px 14px", fontSize: "0.8rem" }}
             onClick={() =>
               navigate(
                 selectedRoomId !== "ALL"
@@ -122,10 +121,10 @@ export default function ForecastPage({ onSourceChange }) {
           </button>
         </div>
 
-        <div className="chart-subbar" style={{ marginBottom: 0, fontSize: "0.82rem" }}>
-          <div className="toolbar">
+        <div className="toolbar" style={{ justifyContent: "space-between", fontSize: "0.82rem" }}>
+          <div className="toolbar" style={{ gap: "16px" }}>
             <strong style={{ color: "#133a2b" }}>Chart Layers:</strong>
-            <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
+            <label className="control-inline" style={{ cursor: "pointer", fontWeight: 500 }}>
               <input
                 type="checkbox"
                 checked={showBand}
@@ -133,7 +132,7 @@ export default function ForecastPage({ onSourceChange }) {
               />
               <span>90% Uncertainty Band</span>
             </label>
-            <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
+            <label className="control-inline" style={{ cursor: "pointer", fontWeight: 500 }}>
               <input
                 type="checkbox"
                 checked={showWeather}
@@ -141,7 +140,7 @@ export default function ForecastPage({ onSourceChange }) {
               />
               <span>Outdoor Temp Overlay</span>
             </label>
-            <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
+            <label className="control-inline" style={{ cursor: "pointer", fontWeight: 500 }}>
               <input
                 type="checkbox"
                 checked={showBaseline}
@@ -150,11 +149,11 @@ export default function ForecastPage({ onSourceChange }) {
               <span>Baseline (if emitted)</span>
             </label>
           </div>
-          <span className="card-desc">{forecast?.message}</span>
+          {forecast?.message && <span className="card-desc">{forecast.message}</span>}
         </div>
       </div>
 
-      <div className="grid-3">
+      <div className="grid-kpi-3">
         <KpiCard
           label="Peak Predicted Load"
           value={peakPoint ? `${peakPoint.predicted_kwh.toFixed(2)} kWh` : "—"}
@@ -181,12 +180,12 @@ export default function ForecastPage({ onSourceChange }) {
           label="Live Bengaluru Weather"
           value={
             weather?.outdoor_temperature_c !== null && weather?.outdoor_temperature_c !== undefined
-              ? `${weather.outdoor_temperature_c}°C`
+              ? `${Number(weather.outdoor_temperature_c).toFixed(1)}°C`
               : "Unavailable"
           }
           subtitle={
             weather?.humidity_percent !== null && weather?.humidity_percent !== undefined
-              ? `${weather.humidity_percent}% RH · Open-Meteo`
+              ? `${Math.round(weather.humidity_percent)}% RH · Open-Meteo`
               : "Open-Meteo weather context"
           }
           icon={ThermometerSun}

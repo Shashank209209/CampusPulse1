@@ -73,7 +73,7 @@ export default function OverviewPage({ onSourceChange }) {
   }, [rooms]);
 
   if (loading && !overview) {
-    return <LoadingSpinner label="Loading campus overview & model metrics (cold load may take ~15s)..." />;
+    return <LoadingSpinner label="Loading campus overview & model metrics..." />;
   }
 
   const anomMetrics = metrics?.anomaly_detection_metrics || {};
@@ -84,24 +84,30 @@ export default function OverviewPage({ onSourceChange }) {
       {!error && warning && <ErrorBanner message={warning} variant="warn" onRetry={loadData} />}
 
       <div className="toolbar" style={{ justifyContent: "space-between" }}>
-        <div className="btn-group" role="group" aria-label="Savings Period">
-          {PERIODS.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              className={period === p.key ? "active" : ""}
-              onClick={() => setPeriod(p.key)}
-            >
-              {p.label}
-            </button>
-          ))}
-        </div>
         <div className="toolbar">
-          <span className="card-desc">{overview?.message}</span>
+          <div className="btn-group" role="group" aria-label="Savings Period">
+            {PERIODS.map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                className={period === p.key ? "active" : ""}
+                onClick={() => setPeriod(p.key)}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          {overview?.message && (
+            <span className="card-desc" style={{ maxWidth: "460px" }}>
+              {overview.message}
+            </span>
+          )}
+        </div>
+
+        <div className="toolbar">
           <button
             type="button"
             className="btn-sih-pill"
-            style={{ padding: "7px 14px", fontSize: "0.8rem" }}
             onClick={() => navigate("/anomalies")}
           >
             <span>Inspect Anomalies</span>
@@ -110,7 +116,7 @@ export default function OverviewPage({ onSourceChange }) {
         </div>
       </div>
 
-      <div className="grid-kpi">
+      <div className="grid-kpi-5">
         <KpiCard
           label="Period Observed Energy"
           value={
@@ -140,7 +146,7 @@ export default function OverviewPage({ onSourceChange }) {
           subtitle={
             savings?.savings_percentage !== null && savings?.savings_percentage !== undefined
               ? `${savings.savings_percentage}% of period baseline`
-              : "Coverage check"
+              : "Baseline coverage"
           }
           icon={Activity}
           tone="amber"
@@ -150,11 +156,11 @@ export default function OverviewPage({ onSourceChange }) {
           value={
             savings?.money_saved !== null && savings?.money_saved !== undefined
               ? `₹${Number(savings.money_saved).toLocaleString()}`
-              : "Unconfigured Tariff"
+              : "Unconfigured"
           }
           subtitle={
             savings?.money_saved === null
-              ? "Set ELECTRICITY_TARIFF_INR_PER_KWH in backend/.env"
+              ? "Configure tariff in backend/.env"
               : "Estimated INR savings"
           }
           icon={IndianRupee}
@@ -165,12 +171,12 @@ export default function OverviewPage({ onSourceChange }) {
           value={
             savings?.co2_avoided_kg !== null && savings?.co2_avoided_kg !== undefined
               ? `${Number(savings.co2_avoided_kg).toLocaleString()} kg`
-              : "Unconfigured Factor"
+              : "Unconfigured"
           }
           subtitle={
             savings?.co2_avoided_kg === null
-              ? "Set GRID_EMISSION_FACTOR_KG_PER_KWH in backend/.env"
-              : "Estimated emission reduction"
+              ? "Configure emission factor in .env"
+              : "Estimated emissions avoided"
           }
           icon={Leaf}
           tone="green"
@@ -180,15 +186,14 @@ export default function OverviewPage({ onSourceChange }) {
       <div className="card">
         <div className="card-header">
           <div>
-            <h2 className="card-title">Campus Energy Analytics (Interactive Graph)</h2>
+            <h2 className="card-title">Campus Energy Analytics</h2>
             <p className="card-desc">
-              Switch between daily energy trend, period bar chart, or building breakdown.
+              Toggle between daily trend lines, period bar totals, and building breakdown.
             </p>
           </div>
           <button
             type="button"
             className="btn-sih-navy"
-            style={{ padding: "7px 15px", fontSize: "0.8rem" }}
             onClick={() => navigate("/forecast")}
           >
             <span>Open LightGBM Forecast</span>
@@ -203,12 +208,11 @@ export default function OverviewPage({ onSourceChange }) {
           <div className="card-header">
             <div>
               <h2 className="card-title">Building Totals ({rooms.length} Rooms)</h2>
-              <p className="card-desc">Aggregated from live /api/rooms responses</p>
+              <p className="card-desc">Aggregated from /api/rooms telemetry</p>
             </div>
             <button
               type="button"
-              className="btn-sih-pill"
-              style={{ padding: "6px 14px", fontSize: "0.78rem" }}
+              className="btn btn-sm"
               onClick={() => navigate("/rooms")}
             >
               <span>Room Monitor</span>
@@ -230,8 +234,8 @@ export default function OverviewPage({ onSourceChange }) {
                     <td className="mono">
                       <strong>{b.building_id}</strong>
                     </td>
-                    <td>{b.rooms_count}</td>
-                    <td>{b.observed_kwh.toLocaleString()} kWh</td>
+                    <td className="num">{b.rooms_count}</td>
+                    <td className="num">{b.observed_kwh.toLocaleString()} kWh</td>
                   </tr>
                 ))}
               </tbody>
@@ -244,7 +248,7 @@ export default function OverviewPage({ onSourceChange }) {
             <div>
               <h2 className="card-title">Model Evaluation Metrics</h2>
               <p className="card-desc">
-                Model: <strong>{metrics?.model_name || "LightGBM"}</strong>
+                Active Model: <strong>{metrics?.model_name || "LightGBM"}</strong>
               </p>
             </div>
           </div>
@@ -252,7 +256,7 @@ export default function OverviewPage({ onSourceChange }) {
             <table>
               <thead>
                 <tr>
-                  <th>Metric</th>
+                  <th>Metric Pair</th>
                   <th>Forecasting (LightGBM)</th>
                   <th>Anomaly Detection (IF)</th>
                 </tr>
@@ -262,50 +266,41 @@ export default function OverviewPage({ onSourceChange }) {
                   <td>
                     <strong>MAE / Precision</strong>
                   </td>
-                  <td>{metrics?.mae !== null && metrics?.mae !== undefined ? `${metrics.mae.toFixed(4)} kWh` : "—"}</td>
-                  <td>{anomMetrics.precision !== undefined ? anomMetrics.precision.toFixed(3) : "—"}</td>
+                  <td className="mono">{metrics?.mae !== null && metrics?.mae !== undefined ? `${metrics.mae.toFixed(4)} kWh` : "—"}</td>
+                  <td className="mono">{anomMetrics.precision !== undefined ? anomMetrics.precision.toFixed(3) : "—"}</td>
                 </tr>
                 <tr>
                   <td>
                     <strong>RMSE / Recall</strong>
                   </td>
-                  <td>{metrics?.rmse !== null && metrics?.rmse !== undefined ? `${metrics.rmse.toFixed(4)} kWh` : "—"}</td>
-                  <td>{anomMetrics.recall !== undefined ? anomMetrics.recall.toFixed(3) : "—"}</td>
+                  <td className="mono">{metrics?.rmse !== null && metrics?.rmse !== undefined ? `${metrics.rmse.toFixed(4)} kWh` : "—"}</td>
+                  <td className="mono">{anomMetrics.recall !== undefined ? anomMetrics.recall.toFixed(3) : "—"}</td>
                 </tr>
                 <tr>
                   <td>
                     <strong>WAPE / F1 Score</strong>
                   </td>
-                  <td>{metrics?.wape !== null && metrics?.wape !== undefined ? `${metrics.wape.toFixed(2)}%` : "—"}</td>
-                  <td>{anomMetrics.f1_score !== undefined ? anomMetrics.f1_score.toFixed(3) : "—"}</td>
+                  <td className="mono">{metrics?.wape !== null && metrics?.wape !== undefined ? `${metrics.wape.toFixed(2)}%` : "—"}</td>
+                  <td className="mono">{anomMetrics.f1_score !== undefined ? anomMetrics.f1_score.toFixed(3) : "—"}</td>
                 </tr>
                 <tr>
                   <td>
                     <strong>R² / False Positive Rate</strong>
                   </td>
-                  <td>{metrics?.r2 !== null && metrics?.r2 !== undefined ? metrics.r2.toFixed(4) : "—"}</td>
-                  <td>{anomMetrics.false_positive_rate !== undefined ? anomMetrics.false_positive_rate.toFixed(3) : "—"}</td>
+                  <td className="mono">{metrics?.r2 !== null && metrics?.r2 !== undefined ? metrics.r2.toFixed(4) : "—"}</td>
+                  <td className="mono">{anomMetrics.false_positive_rate !== undefined ? anomMetrics.false_positive_rate.toFixed(3) : "—"}</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p className="card-desc" style={{ marginTop: "12px" }}>
+          <p className="card-desc" style={{ marginTop: "auto", paddingTop: "12px" }}>
             {metrics?.baseline_metrics?.previous_week && (
               <>
-                <strong>Baselines vs. LightGBM:</strong>{" "}
-                Prev-Week MAE{" "}
+                <strong>Baselines:</strong> Prev-Week MAE{" "}
                 <span className="mono">
                   {metrics.baseline_metrics.previous_week.mae?.toFixed(4)} kWh
                 </span>{" "}
                 (R² {metrics.baseline_metrics.previous_week.r2?.toFixed(3)})
-                {metrics.baseline_metrics.training_mean && (
-                  <>
-                    {" · "}Mean MAE{" "}
-                    <span className="mono">
-                      {metrics.baseline_metrics.training_mean.mae?.toFixed(4)} kWh
-                    </span>
-                  </>
-                )}
                 {metrics.prediction_interval_halfwidth_kwh !== null &&
                   metrics.prediction_interval_halfwidth_kwh !== undefined && (
                     <>
@@ -316,12 +311,10 @@ export default function OverviewPage({ onSourceChange }) {
                       </span>
                     </>
                   )}
-                <br />
+                {" · "}
               </>
             )}
-            {metrics?.message}{" "}
-            <strong>ASHRAE Disclosure:</strong> External ASHRAE GEPIII validation was not
-            performed; dataset spans two non-overlapping simulated periods (2025 &amp; 2026).
+            <strong>ASHRAE Disclosure:</strong> External ASHRAE GEPIII validation was not performed.
           </p>
         </div>
       </div>

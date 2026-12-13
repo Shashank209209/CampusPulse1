@@ -52,13 +52,15 @@ export default function RoomMonitoringPage({ onSourceChange }) {
     loadRooms();
   }, [loadRooms]);
 
-  const buildingOptions = useMemo(() => {
-    return Array.from(new Set(rooms.map((r) => r.building_id).filter(Boolean))).sort();
-  }, [rooms]);
+  const buildingOptions = useMemo(
+    () => Array.from(new Set(rooms.map((r) => r.building_id).filter(Boolean))).sort(),
+    [rooms]
+  );
 
-  const typeOptions = useMemo(() => {
-    return Array.from(new Set(rooms.map((r) => r.room_type).filter(Boolean))).sort();
-  }, [rooms]);
+  const typeOptions = useMemo(
+    () => Array.from(new Set(rooms.map((r) => r.room_type).filter(Boolean))).sort(),
+    [rooms]
+  );
 
   const filteredRooms = useMemo(() => {
     const q = searchText.trim().toLowerCase();
@@ -105,20 +107,15 @@ export default function RoomMonitoringPage({ onSourceChange }) {
       {!error && warning && <ErrorBanner message={warning} variant="warn" onRetry={loadRooms} />}
 
       <div className="card">
-        <div className="toolbar" style={{ justifyContent: "space-between", marginBottom: "12px" }}>
+        <div className="inline-controls-strip">
           <div className="toolbar">
-            <div style={{ position: "relative" }}>
-              <Search
-                size={15}
-                color="#557869"
-                style={{ position: "absolute", left: "12px", top: "10px" }}
-              />
+            <div className="search-field">
+              <Search size={15} className="search-field-icon" />
               <input
                 type="search"
                 placeholder="Search room (e.g. R001)..."
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
-                style={{ paddingLeft: "34px" }}
               />
             </div>
 
@@ -139,12 +136,14 @@ export default function RoomMonitoringPage({ onSourceChange }) {
                 </option>
               ))}
             </select>
+
+            <span className="badge badge-ok">{filteredRooms.length} rooms</span>
           </div>
 
           {room && (
             <button
               type="button"
-              className="btn-sih-pill"
+              className="btn-sih-primary"
               onClick={() => navigate(`/optimization?room=${encodeURIComponent(room.room_id)}`)}
             >
               <CalendarClock size={15} />
@@ -154,16 +153,16 @@ export default function RoomMonitoringPage({ onSourceChange }) {
           )}
         </div>
 
-        <div className="toolbar" style={{ maxHeight: "125px", overflowY: "auto", paddingBottom: "4px" }}>
+        <div className="room-chip-tray" role="listbox" aria-label="Campus Rooms">
           {filteredRooms.map((r) => (
             <button
               key={r.room_id}
               type="button"
-              className={`btn-filter-pill ${room?.room_id === r.room_id ? "active" : ""}`}
+              className={`room-chip-btn ${room?.room_id === r.room_id ? "active" : ""}`}
               onClick={() => setSelectedRoomId(r.room_id)}
             >
               <span className="mono">{r.room_id}</span>
-              <span style={{ fontSize: "0.72rem", opacity: 0.8 }}>{r.building_id}</span>
+              <span style={{ fontSize: "0.71rem", opacity: 0.78 }}>{r.building_id}</span>
             </button>
           ))}
         </div>
@@ -217,21 +216,13 @@ export default function RoomMonitoringPage({ onSourceChange }) {
                 </div>
               </div>
 
-              <div className="grid-3" style={{ marginBottom: "14px" }}>
+              <div className="grid-3" style={{ marginBottom: "14px", gap: "10px" }}>
                 {(room.equipment_list || []).map((eq, idx) => (
-                  <div
-                    key={`${eq.equipment_type}-${idx}`}
-                    style={{
-                      padding: "12px",
-                      borderRadius: "10px",
-                      background: "#f3faf6",
-                      border: "1px solid #cfe8da",
-                    }}
-                  >
+                  <div key={`${eq.equipment_type}-${idx}`} className="sub-tile">
                     <div className="card-desc" style={{ textTransform: "capitalize" }}>
                       {(eq.equipment_type || "equipment").replace("_", " ")}
                     </div>
-                    <div style={{ fontSize: "1.2rem", fontWeight: 700, marginTop: "4px" }}>
+                    <div className="num" style={{ fontSize: "1.18rem", fontWeight: 700, marginTop: "4px", color: "#133a2b" }}>
                       {eq.attributes?.installed_count ?? "Unavailable"}
                     </div>
                   </div>
@@ -239,21 +230,19 @@ export default function RoomMonitoringPage({ onSourceChange }) {
               </div>
 
               <div
+                className="sub-tile"
                 style={{
-                  padding: "10px 12px",
-                  borderRadius: "10px",
-                  background: "#f3faf6",
-                  border: "1px solid #cfe8da",
+                  marginTop: "auto",
                   fontSize: "0.8rem",
-                  color: "#2e5243",
+                  color: "var(--text-secondary)",
                   display: "flex",
                   gap: "8px",
                 }}
               >
-                <Info size={16} style={{ flexShrink: 0, marginTop: "2px" }} />
+                <Info size={16} style={{ flexShrink: 0, marginTop: "2px", color: "#16a34a" }} />
                 <span>
-                  Device-level attribution requires device-level sub-metering; room meter totals do
-                  not prove which specific appliance caused high consumption.
+                  Device-level attribution requires sub-metering; room meter totals do not prove
+                  which specific appliance caused high consumption.
                 </span>
               </div>
             </div>

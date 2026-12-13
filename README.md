@@ -77,10 +77,41 @@ cd backend
 uvicorn main:app --reload --port 8000
 ```
 
-### 4. Run React + Plotly Frontend
+### 4. Run React + Plotly Frontends (Dev)
 ```bash
 cd frontend
 cp .env.example .env
 npm install
-npm run dev
+
+# Terminal A — Main CampusPulse Dashboard (http://localhost:5173)
+npm run dev -- --port 5173
+
+# Terminal B — CMRIT VTU Student Activity Portal (http://localhost:5174)
+npm run dev:vtu
 ```
+
+---
+
+## Production Deployment
+
+### Option A: One-Command Docker Compose (Recommended for VM / Demo / Local Production)
+Builds both the hardened Python 3.12 FastAPI backend (`libgomp1` + `tzdata`, non-root user, `/health` check, persistent VTU storage volume) and a multi-stage Node 22 → Nginx container serving:
+* **Main CampusPulse Dashboard:** `http://localhost:5173` (and `/vtu/` subpath)
+* **CMRIT VTU Student Portal:** `http://localhost:5174` (demo password in `backend/.env`: `cmrit@123`)
+* **FastAPI Backend & Docs:** `http://localhost:8000` (`/health`, `/docs`)
+
+```bash
+# 1. Ensure backend/.env exists with your secrets/tariffs (never commit backend/.env)
+cp backend/.env.example backend/.env
+
+# 2. Build & start the full stack
+docker compose up --build -d
+```
+
+### Option B: Cloud PaaS (Render + Vercel)
+1. **All-in-One on Render:** Connect the GitHub repository using [render.yaml](render.yaml), which provisions `campuspulse-api` (`backend/Dockerfile`, defaulting to `plan: free` — uncomment `plan: 1c-2g` + the `/app/vtu_data` disk in [render.yaml](render.yaml) for >512 MB RAM headroom and persistent uploads) alongside both free static frontends (`campuspulse-frontend` and `campuspulse-vtu-portal`). On deploy, fill in `DEEPSEEK_API_KEY`, `VTU_PORTAL_PASSWORD`, and link `VITE_VTU_PORTAL_URL` / `VITE_MAIN_APP_URL` between the two static sites (`VITE_API_BASE_URL` and `.onrender.com`/`.vercel.app` CORS are pre-wired automatically). Note: on a 512 MB `free` instance, set `USE_MOCK_SERVICES=true` if cold 432k-row dataset scans exceed memory.
+2. **Frontends on Vercel:**
+   * **Main Dashboard Project:** Root Directory `frontend`, uses [frontend/vercel.json](frontend/vercel.json) (`npm run build` → `dist`), set `VITE_API_BASE_URL` and `VITE_VTU_PORTAL_URL`.
+   * **VTU Student Portal Project:** Root Directory `frontend`, Build Command `npm run build:vtu`, Output Directory `dist-vtu` (see [frontend/vercel.vtu.json](frontend/vercel.vtu.json)), set `VITE_API_BASE_URL` and `VITE_MAIN_APP_URL`.
+
+> **Security Reminder:** Never commit `backend/.env` or API keys. Keep `APP_ENV=production`, rotate `VTU_PORTAL_PASSWORD` before public demos, and restrict `CORS_ORIGINS` to your deployed frontend origins.

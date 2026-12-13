@@ -1,0 +1,7 @@
+{
+  "buildCommand": "npm run build:vtu",
+  "outputDirectory": "dist-vtu",
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

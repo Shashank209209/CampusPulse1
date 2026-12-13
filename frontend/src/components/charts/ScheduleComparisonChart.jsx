@@ -34,12 +34,11 @@ export default function ScheduleComparisonChart({ schedules = [] }) {
   if (!schedules.length) {
     return (
       <p className="card-desc">
-        No equipment schedules returned (see optimization status and message above).
+        No equipment schedules returned (see optimization status above).
       </p>
     );
   }
 
-  // Group schedules by equipment row label
   const rows = schedules.map((sch) => {
     const startMins = toMinutes(sch.start_time);
     const endMins = toMinutes(sch.end_time);
@@ -62,20 +61,34 @@ export default function ScheduleComparisonChart({ schedules = [] }) {
   });
 
   const selectedSlotIdx = HALF_HOUR_SLOTS.indexOf(selectedTime);
+  const heatmapHeight = Math.max(220, rows.length * 40 + 76);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
-      <div className="chart-subbar">
-        <span style={{ fontSize: "0.82rem" }}>
-          <strong style={{ color: "#15803d" }}>Green cells:</strong> Recommended equipment ON window ·{" "}
-          <strong>Grey cells:</strong> Scheduled OFF
-        </span>
-        <label style={{ fontSize: "0.82rem", display: "flex", alignItems: "center", gap: "8px" }}>
-          <span>Inspect 30-Min Slot:</span>
+      <div className="inline-controls-strip" style={{ marginBottom: 0 }}>
+        <div className="toolbar" style={{ gap: "12px", fontSize: "0.8rem", color: "var(--text-secondary)" }}>
+          <span>
+            <strong style={{ color: "#15803d" }}>Green:</strong> ON Window ·{" "}
+            <strong>Grey:</strong> Scheduled OFF
+          </span>
+          {selectedSlotIdx >= 0 && (
+            <div style={{ display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" }}>
+              <strong className="mono">@ {selectedTime}:</strong>
+              {rows.map((r) => (
+                <span key={r.label} className={r.z[selectedSlotIdx] ? "badge badge-ok" : "badge badge-low"}>
+                  {r.sch.equipment_id}: {r.z[selectedSlotIdx] ? "ON" : "OFF"}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <label className="control-inline" style={{ fontSize: "0.8rem" }}>
+          <span>Slot:</span>
           <select
             value={selectedTime}
             onChange={(e) => setSelectedTime(e.target.value)}
-            style={{ padding: "5px 10px", fontSize: "0.8rem" }}
+            style={{ height: "32px", fontSize: "0.8rem" }}
           >
             {HALF_HOUR_SLOTS.map((t) => (
               <option key={t} value={t}>
@@ -85,28 +98,6 @@ export default function ScheduleComparisonChart({ schedules = [] }) {
           </select>
         </label>
       </div>
-
-      {selectedSlotIdx >= 0 && (
-        <div
-          style={{
-            display: "flex",
-            gap: "10px",
-            flexWrap: "wrap",
-            padding: "10px 14px",
-            borderRadius: "12px",
-            background: "#eaf7f0",
-            border: "1px solid #9dd8b8",
-            fontSize: "0.82rem",
-          }}
-        >
-          <strong>@ {selectedTime} IST:</strong>
-          {rows.map((r) => (
-            <span key={r.label} className={r.z[selectedSlotIdx] ? "badge badge-ok" : "badge badge-low"}>
-              {r.sch.equipment_id}: {r.z[selectedSlotIdx] ? "ON" : "OFF"}
-            </span>
-          ))}
-        </div>
-      )}
 
       <Plot
         data={[
@@ -128,8 +119,8 @@ export default function ScheduleComparisonChart({ schedules = [] }) {
         ]}
         layout={{
           ...BASE_PLOT_LAYOUT,
-          height: Math.max(220, rows.length * 42 + 80),
-          margin: { t: 16, r: 24, b: 48, l: 175 },
+          height: heatmapHeight,
+          margin: { t: 12, r: 20, b: 46, l: 170 },
           hovermode: "closest",
           xaxis: { title: "30-Min Slots (00:00–23:30 Asia/Kolkata)", nticks: 12 },
           yaxis: { automargin: true },
@@ -140,7 +131,7 @@ export default function ScheduleComparisonChart({ schedules = [] }) {
           const pt = ev?.points?.[0];
           if (pt?.x) setSelectedTime(pt.x);
         }}
-        style={{ width: "100%", height: `${Math.max(220, rows.length * 42 + 80)}px` }}
+        style={{ width: "100%", height: `${heatmapHeight}px` }}
       />
 
       <div className="table-wrap">
